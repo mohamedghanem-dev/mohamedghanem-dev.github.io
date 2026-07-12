@@ -20,7 +20,7 @@ function saveHidden(me, set) {
 
 function formatTime(iso) {
   const d = new Date(iso);
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
 }
 
 export default function Chat({ me, other, onLogout }) {
@@ -32,6 +32,7 @@ export default function Chat({ me, other, onLogout }) {
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [toast, setToast] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const bottomRef = useRef(null);
   const channelRef = useRef(null);
@@ -228,6 +229,19 @@ export default function Chat({ me, other, onLogout }) {
     }
   }
 
+  async function deleteAllMessages() {
+    setMenuOpen(false);
+    const ok = window.confirm("Delete all messages for both of you? This can't be undone.");
+    if (!ok) return;
+    const { error } = await supabase.from("messages").delete().not("id", "is", null);
+    if (error) {
+      console.error(error);
+      showToast("Couldn't delete");
+    } else {
+      showToast("All messages deleted");
+    }
+  }
+
   const visibleMessages = messages.filter((m) => !hidden.has(m.id));
 
   return (
@@ -266,17 +280,40 @@ export default function Chat({ me, other, onLogout }) {
                       <span className="mini-plane">✈</span>
                     </span>
                   </span>
-                ) : (
-                  <span className={otherOnline ? "status online" : "status offline"}>
-                    {otherOnline ? "Online now" : "Offline"}
+                ) : otherOnline ? (
+                  <span className="status online">
+                    <span className="online-dot" /> Online now
                   </span>
+                ) : (
+                  <span className="status offline">Offline</span>
                 )}
               </div>
             </div>
           </div>
-          <button className="logout-btn" onClick={onLogout}>
-            Log out
-          </button>
+          <div className="header-actions">
+            <div className="menu-wrap">
+              <button
+                className="icon-btn kebab"
+                onClick={() => setMenuOpen((v) => !v)}
+                aria-label="More options"
+              >
+                ⋮
+              </button>
+              {menuOpen && (
+                <>
+                  <div className="menu-overlay" onClick={() => setMenuOpen(false)} />
+                  <div className="dropdown-menu">
+                    <button className="dropdown-item danger" onClick={deleteAllMessages}>
+                      Delete all messages
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+            <button className="logout-btn" onClick={onLogout}>
+              Log out
+            </button>
+          </div>
         </header>
       )}
 
@@ -292,6 +329,7 @@ export default function Chat({ me, other, onLogout }) {
               onPointerUp={cancelPress}
               onPointerLeave={cancelPress}
               onPointerMove={movePress}
+              onContextMenu={(e) => e.preventDefault()}
               onClick={() => tapMessage(m.id)}
             >
               {selecting && (
