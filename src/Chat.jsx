@@ -39,6 +39,7 @@ export default function Chat({ me, other, onLogout }) {
   const otherTypingTimeoutRef = useRef(null);
   const pressTimerRef = useRef(null);
   const pressMovedRef = useRef(false);
+  const suppressClickRef = useRef(false);
   const firstLoadRef = useRef(true);
 
   const isInstalled =
@@ -179,10 +180,15 @@ export default function Chat({ me, other, onLogout }) {
   function enterSelection(id) {
     setSelecting(true);
     setSelectedIds(new Set([id]));
+    suppressClickRef.current = true;
     if (navigator.vibrate) navigator.vibrate(15);
   }
 
   function tapMessage(id) {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
     if (!selecting) return;
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -229,17 +235,16 @@ export default function Chat({ me, other, onLogout }) {
     }
   }
 
-  async function deleteAllMessages() {
+  function deleteAllMessages() {
     setMenuOpen(false);
-    const ok = window.confirm("Delete all messages for both of you? This can't be undone.");
+    const ok = window.confirm("Clear all messages? This only hides them on your side — the other person still sees them.");
     if (!ok) return;
-    const { error } = await supabase.from("messages").delete().not("id", "is", null);
-    if (error) {
-      console.error(error);
-      showToast("Couldn't delete");
-    } else {
-      showToast("All messages deleted");
-    }
+    const allIds = messages.map((m) => m.id);
+    const next = new Set(hidden);
+    allIds.forEach((id) => next.add(id));
+    setHidden(next);
+    saveHidden(me, next);
+    showToast("Cleared for you");
   }
 
   const visibleMessages = messages.filter((m) => !hidden.has(m.id));
@@ -260,8 +265,8 @@ export default function Chat({ me, other, onLogout }) {
               Delete for me
             </button>
             {allSelectedMine && (
-              <button className="icon-btn danger" onClick={deleteForEveryone} aria-label="Delete for everyone">
-                Delete for everyone
+              <button className="icon-btn danger" onClick={deleteForEveryone} aria-label="Unsend">
+                Unsend
               </button>
             )}
           </div>
@@ -304,7 +309,7 @@ export default function Chat({ me, other, onLogout }) {
                   <div className="menu-overlay" onClick={() => setMenuOpen(false)} />
                   <div className="dropdown-menu">
                     <button className="dropdown-item danger" onClick={deleteAllMessages}>
-                      Delete all messages
+                      Clear chat (just for you)
                     </button>
                   </div>
                 </>
