@@ -1,14 +1,22 @@
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Manrope:wght@400;500;600;700&display=swap");
+
 :root {
-  --blue: #4a90d9;
-  --blue-dark: #2f6fb3;
-  --blue-pale: #eaf2fb;
+  --sky-top: #3f8ce8;
+  --sky-deep: #0f3d75;
+  --navy: #0b2545;
+  --paper: #eef4fc;
   --white: #ffffff;
-  --ink: #1c2b3a;
-  --muted: #7b8ea3;
+  --amber: #ffb62e;
+  --danger: #e2554a;
+  --line: #d7e4f5;
+  --muted: #7189a8;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html,
@@ -19,73 +27,106 @@ body,
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: var(--blue-pale);
-  color: var(--ink);
+  font-family: var(--sans);
+  background: var(--paper);
+  color: var(--navy);
 }
 
 .screen {
   height: 100dvh;
   display: flex;
   flex-direction: column;
+  position: relative;
 }
 
-/* Login */
+/* ---------- Login: boarding pass ---------- */
 .login-screen {
   align-items: center;
   justify-content: center;
-  background: linear-gradient(160deg, var(--blue-pale) 0%, #d9e9fa 100%);
+  background: radial-gradient(120% 90% at 50% -10%, var(--sky-top) 0%, var(--sky-deep) 62%, #071b36 100%);
   padding: 24px;
+  position: relative;
+  overflow: hidden;
+}
+
+.login-screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 26px 26px;
+  opacity: 0.5;
 }
 
 .login-card {
   background: var(--white);
-  border-radius: 20px;
-  padding: 40px 28px;
+  border-radius: 22px;
+  padding: 36px 26px 28px;
   width: 100%;
   max-width: 360px;
   text-align: center;
-  box-shadow: 0 10px 30px rgba(47, 111, 179, 0.15);
+  box-shadow: 0 24px 60px rgba(4, 20, 45, 0.45);
+  position: relative;
+  z-index: 1;
 }
 
 .login-icon {
-  width: 64px;
-  height: 64px;
-  border-radius: 16px;
-  margin-bottom: 12px;
+  width: 60px;
+  height: 60px;
+  border-radius: 15px;
+  margin-bottom: 14px;
+  box-shadow: 0 6px 16px rgba(15, 61, 117, 0.35);
 }
 
 .login-card h1 {
-  margin: 0 0 24px;
-  color: var(--blue-dark);
-  letter-spacing: 0.5px;
+  margin: 0 0 4px;
+  color: var(--navy);
+  font-family: var(--mono);
+  font-size: 22px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+}
+
+.login-eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin: 0 0 26px;
 }
 
 .login-card input {
   width: 100%;
   padding: 14px 16px;
   margin-bottom: 12px;
-  border: 1px solid #d3e2f2;
+  border: 1.5px solid var(--line);
   border-radius: 12px;
   font-size: 16px;
-  background: var(--blue-pale);
+  background: var(--paper);
+  font-family: var(--sans);
+  color: var(--navy);
 }
 
 .login-card input:focus {
-  outline: 2px solid var(--blue);
+  outline: none;
+  border-color: var(--sky-top);
   background: var(--white);
 }
 
 .login-card button {
   width: 100%;
-  padding: 14px;
-  margin-top: 4px;
+  padding: 15px;
+  margin-top: 6px;
   border: none;
   border-radius: 12px;
-  background: var(--blue);
+  background: linear-gradient(135deg, var(--sky-top), var(--sky-deep));
   color: var(--white);
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
+  font-family: var(--mono);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
@@ -94,109 +135,320 @@ body {
 }
 
 .error-text {
-  color: #d9534f;
-  font-size: 14px;
+  color: var(--danger);
+  font-size: 13px;
   margin: 0 0 12px;
+  font-family: var(--mono);
 }
 
-/* Chat */
+/* ---------- Chat header: boarding pass strip ---------- */
 .chat-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
-  background: var(--white);
-  border-bottom: 1px solid #dfeaf6;
+  padding: 16px 18px 22px;
+  background: linear-gradient(135deg, var(--sky-top), var(--sky-deep));
+  color: var(--white);
+  position: relative;
+  z-index: 2;
+}
+
+.chat-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 14px;
+  background-image: radial-gradient(circle at 10px 0, transparent 9px, var(--paper) 10px);
+  background-size: 20px 14px;
+  background-repeat: repeat-x;
+}
+
+.header-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 17px;
 }
 
 .chat-header h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 17px;
   text-transform: capitalize;
+  font-family: var(--sans);
+  font-weight: 700;
+}
+
+.flight-status {
+  height: 16px;
+  margin-top: 2px;
 }
 
 .status {
-  font-size: 13px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
 }
 
 .status.online {
-  color: #2e9e5b;
+  color: var(--amber);
 }
 
 .status.offline {
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* typing indicator: plane traveling a dashed flight path */
+.typing-track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.typing-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.dashed-path {
+  position: relative;
+  width: 46px;
+  height: 10px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.6) 0 4px,
+    transparent 4px 8px
+  );
+  background-position: 0 5px;
+  background-size: 8px 1px;
+  background-repeat: repeat-x;
+}
+
+.mini-plane {
+  position: absolute;
+  top: -6px;
+  font-size: 11px;
+  animation: fly 1.4s linear infinite;
+  display: inline-block;
+}
+
+@keyframes fly {
+  0% {
+    left: -2px;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    left: 40px;
+    opacity: 0;
+  }
 }
 
 .logout-btn {
-  background: none;
-  border: 1px solid #d3e2f2;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.4);
   border-radius: 10px;
   padding: 8px 14px;
-  color: var(--blue-dark);
+  color: var(--white);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
-.messages {
+/* selection mode header */
+.selection-header {
+  gap: 12px;
+}
+
+.selection-count {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 16px;
   flex: 1;
-  overflow-y: auto;
-  padding: 16px;
+}
+
+.selection-actions {
   display: flex;
-  flex-direction: column;
   gap: 8px;
 }
 
+.icon-btn {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: var(--white);
+  font-size: 12px;
+  font-family: var(--sans);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.icon-btn.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+/* ---------- Messages ---------- */
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--paper);
+}
+
+.bubble-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bubble-row.mine {
+  justify-content: flex-end;
+}
+
+.bubble-row.theirs {
+  justify-content: flex-start;
+}
+
+.select-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--sky-top);
+  color: var(--white);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.select-check.checked {
+  background: var(--sky-top);
+}
+
+.bubble-row.selected .bubble {
+  outline: 2px solid var(--sky-top);
+}
+
 .bubble {
-  max-width: 75%;
-  padding: 10px 14px;
-  border-radius: 16px;
+  max-width: 76%;
+  padding: 10px 14px 8px;
+  border-radius: 18px;
   font-size: 15px;
-  line-height: 1.35;
+  line-height: 1.4;
   word-wrap: break-word;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .bubble.mine {
-  align-self: flex-end;
-  background: var(--blue);
+  background: linear-gradient(135deg, var(--sky-top), var(--sky-deep));
   color: var(--white);
-  border-bottom-right-radius: 4px;
+  border-bottom-right-radius: 5px;
+  box-shadow: 0 3px 10px rgba(15, 61, 117, 0.25);
 }
 
 .bubble.theirs {
-  align-self: flex-start;
   background: var(--white);
-  border: 1px solid #dfeaf6;
-  border-bottom-left-radius: 4px;
+  border: 1px solid var(--line);
+  border-bottom-left-radius: 5px;
 }
 
+.bubble-text {
+  white-space: pre-wrap;
+}
+
+.bubble-time {
+  align-self: flex-end;
+  font-family: var(--mono);
+  font-size: 10px;
+  opacity: 0.65;
+}
+
+/* ---------- Composer ---------- */
 .composer {
   display: flex;
   gap: 8px;
   padding: 12px;
   background: var(--white);
-  border-top: 1px solid #dfeaf6;
+  border-top: 1px solid var(--line);
 }
 
 .composer input {
   flex: 1;
-  padding: 12px 16px;
-  border-radius: 20px;
-  border: 1px solid #d3e2f2;
-  background: var(--blue-pale);
+  padding: 13px 16px;
+  border-radius: 24px;
+  border: 1.5px solid var(--line);
+  background: var(--paper);
   font-size: 15px;
+  font-family: var(--sans);
+  color: var(--navy);
 }
 
 .composer input:focus {
   outline: none;
   background: var(--white);
-  border-color: var(--blue);
+  border-color: var(--sky-top);
 }
 
 .composer button {
-  padding: 0 20px;
+  width: 46px;
+  height: 46px;
   border: none;
-  border-radius: 20px;
-  background: var(--blue);
-  color: var(--white);
-  font-weight: 600;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--sky-top), var(--sky-deep));
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* ---------- Toast ---------- */
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  background: var(--navy);
+  color: var(--white);
+  padding: 9px 18px;
+  border-radius: 20px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  z-index: 5;
 }

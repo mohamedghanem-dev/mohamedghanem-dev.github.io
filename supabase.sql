@@ -12,8 +12,8 @@ create table if not exists users (
 
 -- Replace 'CHANGE_ME_1' and 'CHANGE_ME_2' with real passwords before running.
 insert into users (username, password_hash) values
-  ('lion', crypt('mohamed2060', gen_salt('bf'))),
-  ('cat',  crypt('mahi221', gen_salt('bf')))
+  ('lion', crypt('CHANGE_ME_1', gen_salt('bf'))),
+  ('cat',  crypt('CHANGE_ME_2', gen_salt('bf')))
 on conflict (username) do nothing;
 
 -- 3. Login function: checks username + password, returns the username if correct.

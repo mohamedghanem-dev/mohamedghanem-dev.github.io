@@ -33,6 +33,7 @@ export default function Login({ onLogin }) {
       <div className="login-card">
         <img src="/icon-192.png" alt="plane" className="login-icon" />
         <h1>plane</h1>
+        <p className="login-eyebrow">Boarding pass required</p>
         <form onSubmit={handleSubmit}>
           <input
             type="text"
