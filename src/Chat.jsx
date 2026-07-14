@@ -6,6 +6,9 @@ import { playSend, playReceive } from "./sounds.js";
 const HIDDEN_KEY_PREFIX = "plane_hidden_";
 const LONG_PRESS_MS = 420;
 const TYPING_TIMEOUT_MS = 2500;
+const MOVE_CANCEL_PX = 12; // ignore natural finger jitter while long-pressing
+const SWIPE_TRIGGER_PX = 56;
+const SWIPE_MAX_PX = 80;
 
 function loadHidden(me) {
   try {
@@ -33,20 +36,25 @@ export default function Chat({ me, other, onLogout }) {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [toast, setToast] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState(null); // { id, sender, content }
+  const [swipeId, setSwipeId] = useState(null);
+  const [swipeX, setSwipeX] = useState(0);
 
   const bottomRef = useRef(null);
   const channelRef = useRef(null);
   const otherTypingTimeoutRef = useRef(null);
   const pressTimerRef = useRef(null);
-  const pressMovedRef = useRef(false);
   const suppressClickRef = useRef(false);
   const firstLoadRef = useRef(true);
+  const inputRef = useRef(null);
+
+  // gesture tracking for the currently pressed bubble
+  const gestureRef = useRef({ id: null, startX: 0, startY: 0, mode: null, moved: false });
 
   const isInstalled =
     window.matchMedia("(display-mode: standalone)").matches ||
     window.navigator.standalone === true;
 
-  // Load history
   useEffect(() => {
     let cancelled = false;
     supabase
@@ -61,7 +69,6 @@ export default function Chat({ me, other, onLogout }) {
     };
   }, []);
 
-  // Realtime: new + deleted messages
   useEffect(() => {
     const channel = supabase
       .channel("messages-changes")
@@ -88,7 +95,6 @@ export default function Chat({ me, other, onLogout }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [other]);
 
-  // Presence (online) + broadcast (typing) on one channel
   useEffect(() => {
     const channel = supabase.channel("presence-room", {
       config: { presence: { key: me } },
@@ -119,7 +125,6 @@ export default function Chat({ me, other, onLogout }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me, other]);
 
-  // Push notifications only when installed
   useEffect(() => {
     if (isInstalled) subscribePush(me);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -137,7 +142,11 @@ export default function Chat({ me, other, onLogout }) {
   function notifyIfHidden(message) {
     if (document.visibilityState === "visible") return;
     if (!("Notification" in window) || Notification.permission !== "granted") return;
-    new Notification("plane", { body: message.content, icon: "/icon-192.png" });
+    new Notification("plane", {
+      body: message.content,
+      icon: "/icon-192.png",
+      vibrate: [80, 40, 80],
+    });
   }
 
   function showToast(msg) {
@@ -158,23 +167,78 @@ export default function Chat({ me, other, onLogout }) {
     if (!content) return;
     setText("");
     playSend();
-    const { error } = await supabase.from("messages").insert({ sender: me, content });
+    const payload = { sender: me, content };
+    if (replyTo) {
+      payload.reply_sender = replyTo.sender;
+      payload.reply_content = replyTo.content;
+    }
+    setReplyTo(null);
+    const { error } = await supabase.from("messages").insert(payload);
     if (error) console.error(error);
   }
 
-  // --- Selection / long-press ---
-  function startPress(id) {
-    pressMovedRef.current = false;
+  // --- Gesture handling: long-press (select) vs horizontal swipe (reply) ---
+  function onBubblePointerDown(e, id) {
+    gestureRef.current = {
+      id,
+      startX: e.clientX,
+      startY: e.clientY,
+      mode: null,
+      moved: false,
+    };
     pressTimerRef.current = setTimeout(() => {
-      if (!pressMovedRef.current) enterSelection(id);
+      if (gestureRef.current.id === id && gestureRef.current.mode === null) {
+        enterSelection(id);
+        gestureRef.current.mode = "select";
+      }
     }, LONG_PRESS_MS);
   }
-  function cancelPress() {
-    clearTimeout(pressTimerRef.current);
+
+  function onBubblePointerMove(e, id) {
+    const g = gestureRef.current;
+    if (g.id !== id || g.mode === "select") return;
+    const dx = e.clientX - g.startX;
+    const dy = e.clientY - g.startY;
+    if (g.mode === null) {
+      if (Math.abs(dx) > MOVE_CANCEL_PX && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        g.mode = "swipe";
+        clearTimeout(pressTimerRef.current);
+        setSwipeId(id);
+      } else if (Math.abs(dy) > MOVE_CANCEL_PX || Math.abs(dx) > MOVE_CANCEL_PX) {
+        g.mode = "scroll";
+        clearTimeout(pressTimerRef.current);
+      }
+    }
+    if (g.mode === "swipe") {
+      const clamped = Math.max(-SWIPE_MAX_PX, Math.min(SWIPE_MAX_PX, dx));
+      setSwipeX(clamped);
+    }
   }
-  function movePress() {
-    pressMovedRef.current = true;
-    cancelPress();
+
+  function onBubblePointerUp(id, message) {
+    const g = gestureRef.current;
+    clearTimeout(pressTimerRef.current);
+    if (g.mode === "swipe") {
+      if (Math.abs(swipeX) >= SWIPE_TRIGGER_PX) {
+        startReply(message);
+        if (navigator.vibrate) navigator.vibrate(12);
+      }
+      setSwipeId(null);
+      setSwipeX(0);
+    }
+    gestureRef.current = { id: null, startX: 0, startY: 0, mode: null, moved: false };
+  }
+
+  function onBubblePointerCancel() {
+    clearTimeout(pressTimerRef.current);
+    setSwipeId(null);
+    setSwipeX(0);
+    gestureRef.current = { id: null, startX: 0, startY: 0, mode: null, moved: false };
+  }
+
+  function startReply(message) {
+    setReplyTo({ id: message.id, sender: message.sender, content: message.content });
+    inputRef.current?.focus();
   }
 
   function enterSelection(id) {
@@ -237,7 +301,9 @@ export default function Chat({ me, other, onLogout }) {
 
   function deleteAllMessages() {
     setMenuOpen(false);
-    const ok = window.confirm("Clear all messages? This only hides them on your side — the other person still sees them.");
+    const ok = window.confirm(
+      "Clear all messages? This only hides them on your side — the other person still sees them."
+    );
     if (!ok) return;
     const allIds = messages.map((m) => m.id);
     const next = new Set(hidden);
@@ -279,11 +345,10 @@ export default function Chat({ me, other, onLogout }) {
               <h2>{other}</h2>
               <div className="flight-status">
                 {otherTyping ? (
-                  <span className="typing-track">
-                    <span className="typing-label">typing</span>
-                    <span className="dashed-path">
-                      <span className="mini-plane">✈</span>
-                    </span>
+                  <span className="typing-dots" aria-label="typing">
+                    <span />
+                    <span />
+                    <span />
                   </span>
                 ) : otherOnline ? (
                   <span className="status online">
@@ -297,11 +362,7 @@ export default function Chat({ me, other, onLogout }) {
           </div>
           <div className="header-actions">
             <div className="menu-wrap">
-              <button
-                className="icon-btn kebab"
-                onClick={() => setMenuOpen((v) => !v)}
-                aria-label="More options"
-              >
+              <button className="icon-btn kebab" onClick={() => setMenuOpen((v) => !v)} aria-label="More options">
                 ⋮
               </button>
               {menuOpen && (
@@ -326,23 +387,40 @@ export default function Chat({ me, other, onLogout }) {
         {visibleMessages.map((m) => {
           const mine = m.sender === me;
           const isSelected = selectedIds.has(m.id);
+          const isSwiping = swipeId === m.id;
+          const offset = isSwiping ? swipeX : 0;
           return (
             <div
               key={m.id}
               className={`bubble-row ${mine ? "mine" : "theirs"} ${isSelected ? "selected" : ""}`}
-              onPointerDown={() => startPress(m.id)}
-              onPointerUp={cancelPress}
-              onPointerLeave={cancelPress}
-              onPointerMove={movePress}
+              onPointerDown={(e) => onBubblePointerDown(e, m.id)}
+              onPointerMove={(e) => onBubblePointerMove(e, m.id)}
+              onPointerUp={() => onBubblePointerUp(m.id, m)}
+              onPointerCancel={onBubblePointerCancel}
               onContextMenu={(e) => e.preventDefault()}
               onClick={() => tapMessage(m.id)}
             >
               {selecting && (
-                <span className={`select-check ${isSelected ? "checked" : ""}`}>
-                  {isSelected ? "✓" : ""}
+                <span className={`select-check ${isSelected ? "checked" : ""}`}>{isSelected ? "✓" : ""}</span>
+              )}
+              {isSwiping && (
+                <span
+                  className="reply-hint"
+                  style={{ opacity: Math.min(1, Math.abs(offset) / SWIPE_TRIGGER_PX) }}
+                >
+                  ↩
                 </span>
               )}
-              <div className={mine ? "bubble mine" : "bubble theirs"}>
+              <div
+                className={mine ? "bubble mine" : "bubble theirs"}
+                style={{ transform: `translateX(${offset}px)` }}
+              >
+                {m.reply_content && (
+                  <div className="quote-block">
+                    <span className="quote-sender">{m.reply_sender}</span>
+                    <span className="quote-text">{m.reply_content}</span>
+                  </div>
+                )}
                 <span className="bubble-text">{m.content}</span>
                 <span className="bubble-time">{formatTime(m.created_at)}</span>
               </div>
@@ -354,8 +432,26 @@ export default function Chat({ me, other, onLogout }) {
 
       {toast && <div className="toast">{toast}</div>}
 
+      {replyTo && (
+        <div className="reply-preview">
+          <div className="reply-preview-text">
+            <span className="quote-sender">{replyTo.sender}</span>
+            <span className="quote-text">{replyTo.content}</span>
+          </div>
+          <button className="reply-cancel" onClick={() => setReplyTo(null)} aria-label="Cancel reply">
+            ✕
+          </button>
+        </div>
+      )}
+
       <form className="composer" onSubmit={sendMessage}>
-        <input type="text" placeholder="Message" value={text} onChange={handleTextChange} />
+        <input
+          ref={inputRef}
+          type="text"
+          placeholder="Message"
+          value={text}
+          onChange={handleTextChange}
+        />
         <button type="submit" aria-label="Send">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
             <path

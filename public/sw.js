@@ -45,6 +45,8 @@ self.addEventListener("push", (event) => {
     body: data.body || "",
     icon: "/icon-192.png",
     badge: "/icon-192.png",
+    vibrate: [80, 40, 80],
+    silent: false,
     data: { url: data.url || "/" },
   };
   event.waitUntil(self.registration.showNotification(title, options));
