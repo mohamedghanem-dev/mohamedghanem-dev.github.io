@@ -39,7 +39,12 @@ Deno.serve(async (req) => {
     const subscription = rows[0].subscription;
     await webpush.sendNotification(
       subscription,
-      JSON.stringify({ title: "plane", body: message.content, url: "/" })
+      JSON.stringify({
+        title: "plane",
+        body: message.content,
+        url: "/",
+        vibrate: [80, 40, 80],
+      })
     );
 
     return new Response("sent", { status: 200 });

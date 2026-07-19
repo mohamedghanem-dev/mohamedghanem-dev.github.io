@@ -9,6 +9,7 @@ const TYPING_TIMEOUT_MS = 2500;
 const MOVE_CANCEL_PX = 12; // ignore natural finger jitter while long-pressing
 const SWIPE_TRIGGER_PX = 56;
 const SWIPE_MAX_PX = 80;
+const HEARTBEAT_MS = 20000;
 
 function loadHidden(me) {
   try {
@@ -26,6 +27,57 @@ function formatTime(iso) {
   return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
 }
 
+function formatLastSeen(iso) {
+  if (!iso) return null;
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const min = Math.floor(diffMs / 60000);
+  if (min < 1) return "Last seen just now";
+  if (min < 60) return `Last seen ${min}m ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `Last seen ${hr}h ago`;
+  const day = Math.floor(hr / 24);
+  return `Last seen ${day}d ago`;
+}
+
+const MEET_OPTIONS = [
+  { label: "15 min", minutes: 15 },
+  { label: "30 min", minutes: 30 },
+  { label: "1 hour", minutes: 60 },
+  { label: "2 hours", minutes: 120 },
+];
+
+function formatCountdown(ms) {
+  if (ms <= 0) return null;
+  const totalSec = Math.floor(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+function MeetCountdown({ target }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const remaining = new Date(target).getTime() - now;
+  const label = formatCountdown(remaining);
+  return (
+    <div className="meet-block">
+      <span className="meet-icon">⏱</span>
+      {label ? (
+        <span>
+          Meets in <strong>{label}</strong>
+        </span>
+      ) : (
+        <span className="meet-due">It's time! ✈️</span>
+      )}
+    </div>
+  );
+}
+
 export default function Chat({ me, other, onLogout }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
@@ -39,6 +91,9 @@ export default function Chat({ me, other, onLogout }) {
   const [replyTo, setReplyTo] = useState(null); // { id, sender, content }
   const [swipeId, setSwipeId] = useState(null);
   const [swipeX, setSwipeX] = useState(0);
+  const [meetPickerOpen, setMeetPickerOpen] = useState(false);
+  const [otherLastSeen, setOtherLastSeen] = useState(null);
+  const [, forceTick] = useState(0);
 
   const bottomRef = useRef(null);
   const channelRef = useRef(null);
@@ -130,6 +185,55 @@ export default function Chat({ me, other, onLogout }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isInstalled]);
 
+  // Heartbeat: record that *I* was active, so the other person can see "Last seen"
+  useEffect(() => {
+    function beat() {
+      supabase
+        .from("last_seen")
+        .upsert({ username: me, last_active: new Date().toISOString() }, { onConflict: "username" })
+        .then(() => {});
+    }
+    beat();
+    const id = setInterval(beat, HEARTBEAT_MS);
+    function onVisible() {
+      if (document.visibilityState === "visible") beat();
+    }
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me]);
+
+  // Fetch + live-subscribe to the other person's last-seen timestamp
+  useEffect(() => {
+    supabase
+      .from("last_seen")
+      .select("last_active")
+      .eq("username", other)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) setOtherLastSeen(data.last_active);
+      });
+
+    const channel = supabase
+      .channel("last-seen-changes")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "last_seen", filter: `username=eq.${other}` },
+        (payload) => setOtherLastSeen(payload.new.last_active)
+      )
+      .subscribe();
+    return () => supabase.removeChannel(channel);
+  }, [other]);
+
+  // Re-render every 30s so the "Last seen Xm ago" label stays fresh
+  useEffect(() => {
+    const id = setInterval(() => forceTick((n) => n + 1), 30000);
+    return () => clearInterval(id);
+  }, []);
+
   useEffect(() => {
     if (firstLoadRef.current) {
       firstLoadRef.current = false;
@@ -177,7 +281,15 @@ export default function Chat({ me, other, onLogout }) {
     if (error) console.error(error);
   }
 
-  // --- Gesture handling: long-press (select) vs horizontal swipe (reply) ---
+  async function pickMeet(minutes) {
+    setMeetPickerOpen(false);
+    const target = new Date(Date.now() + minutes * 60000).toISOString();
+    const label = MEET_OPTIONS.find((o) => o.minutes === minutes)?.label || `${minutes} min`;
+    const { error } = await supabase
+      .from("messages")
+      .insert({ sender: me, content: `Let's meet in ${label}`, meet_at: target });
+    if (error) console.error(error);
+  }
   function onBubblePointerDown(e, id) {
     gestureRef.current = {
       id,
@@ -355,7 +467,7 @@ export default function Chat({ me, other, onLogout }) {
                     <span className="online-dot" /> Online now
                   </span>
                 ) : (
-                  <span className="status offline">Offline</span>
+                  <span className="status offline">{formatLastSeen(otherLastSeen) || "Offline"}</span>
                 )}
               </div>
             </div>
@@ -422,6 +534,7 @@ export default function Chat({ me, other, onLogout }) {
                   </div>
                 )}
                 <span className="bubble-text">{m.content}</span>
+                {m.meet_at && <MeetCountdown target={m.meet_at} />}
                 <span className="bubble-time">{formatTime(m.created_at)}</span>
               </div>
             </div>
@@ -443,6 +556,26 @@ export default function Chat({ me, other, onLogout }) {
           </button>
         </div>
       )}
+
+      <div className="quick-actions">
+        <div className="menu-wrap">
+          <button className="quick-btn" onClick={() => setMeetPickerOpen((v) => !v)}>
+            ⏱ Let's meet
+          </button>
+          {meetPickerOpen && (
+            <>
+              <div className="menu-overlay" onClick={() => setMeetPickerOpen(false)} />
+              <div className="dropdown-menu meet-menu">
+                {MEET_OPTIONS.map((o) => (
+                  <button key={o.minutes} className="dropdown-item" onClick={() => pickMeet(o.minutes)}>
+                    In {o.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
 
       <form className="composer" onSubmit={sendMessage}>
         <input

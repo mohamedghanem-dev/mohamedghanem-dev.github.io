@@ -486,6 +486,59 @@ textarea {
   max-width: 220px;
 }
 
+.quick-actions {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px 0;
+  background: var(--white);
+  position: relative;
+}
+
+.quick-btn {
+  flex: 1;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--navy);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.quick-btn:disabled {
+  opacity: 0.5;
+}
+
+.meet-menu {
+  bottom: 46px;
+  top: auto;
+  left: 0;
+  right: auto;
+}
+
+.meet-block {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  padding: 5px 9px;
+  margin-top: 2px;
+}
+
+.bubble.theirs .meet-block {
+  background: var(--paper);
+}
+
+.meet-due {
+  color: var(--amber);
+  font-weight: 700;
+}
+
 .reply-preview {
   display: flex;
   align-items: center;
