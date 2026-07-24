@@ -115,9 +115,10 @@ export default function Chat({ me, other, onLogout }) {
     supabase
       .from("messages")
       .select("*")
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
+      .limit(300)
       .then(({ data }) => {
-        if (!cancelled && data) setMessages(data);
+        if (!cancelled && data) setMessages(data.reverse());
       });
     return () => {
       cancelled = true;
