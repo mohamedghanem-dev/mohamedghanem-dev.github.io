@@ -1,4 +1,3 @@
--- Run once in SQL Editor: adds "last seen" tracking.
 create table if not exists last_seen (
   username text primary key check (username in ('lion', 'cat')),
   last_active timestamptz not null default now()

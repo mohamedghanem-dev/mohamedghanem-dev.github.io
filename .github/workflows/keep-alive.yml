@@ -2,7 +2,6 @@ name: Keep Supabase awake
 
 on:
   schedule:
-    # Runs every Sunday and Wednesday at 06:00 UTC — well under the 7-day pause window
     - cron: "0 6 * * 0,3"
   workflow_dispatch:
 

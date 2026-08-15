@@ -49,7 +49,7 @@ textarea {
   position: relative;
 }
 
-/* ---------- Login: boarding pass ---------- */
+/* ---------- Login ---------- */
 .login-screen {
   align-items: center;
   justify-content: center;
@@ -151,7 +151,7 @@ textarea {
   font-family: var(--mono);
 }
 
-/* ---------- Chat header: boarding pass strip ---------- */
+/* ---------- Chat header ---------- */
 .chat-header {
   display: flex;
   align-items: center;
@@ -160,7 +160,7 @@ textarea {
   background: linear-gradient(135deg, var(--sky-top), var(--sky-deep));
   color: var(--white);
   position: relative;
-  z-index: 2;
+  z-index: 6;
   box-shadow: 0 2px 10px rgba(11, 37, 69, 0.25);
 }
 
@@ -168,6 +168,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 
 .avatar {
@@ -182,6 +183,7 @@ textarea {
   font-family: var(--mono);
   font-weight: 700;
   font-size: 17px;
+  flex-shrink: 0;
 }
 
 .chat-header h2 {
@@ -202,6 +204,7 @@ textarea {
   font-size: 11px;
   letter-spacing: 1px;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .status.online {
@@ -275,17 +278,36 @@ textarea {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .menu-wrap {
   position: relative;
 }
 
+.icon-btn {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: var(--white);
+  font-size: 12px;
+  font-family: var(--sans);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.icon-btn.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
 .icon-btn.kebab {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   padding: 0;
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1;
   display: flex;
   align-items: center;
@@ -328,6 +350,38 @@ textarea {
   background: var(--paper);
 }
 
+.meet-menu .dropdown-item {
+  color: var(--navy);
+}
+
+.custom-meet-form {
+  display: flex;
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.custom-meet-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-family: var(--sans);
+}
+
+.custom-meet-form button {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: none;
+  background: var(--sky-top);
+  color: var(--white);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
 .logout-btn {
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.4);
@@ -341,7 +395,6 @@ textarea {
   cursor: pointer;
 }
 
-/* selection mode header */
 .selection-header {
   gap: 12px;
 }
@@ -356,24 +409,6 @@ textarea {
 .selection-actions {
   display: flex;
   gap: 8px;
-}
-
-.icon-btn {
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  border-radius: 10px;
-  padding: 8px 12px;
-  color: var(--white);
-  font-size: 12px;
-  font-family: var(--sans);
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.icon-btn.danger {
-  background: var(--danger);
-  border-color: var(--danger);
 }
 
 /* ---------- Messages ---------- */
@@ -393,6 +428,7 @@ textarea {
   gap: 8px;
   touch-action: pan-y;
   position: relative;
+  border-radius: 12px;
 }
 
 .bubble-row.mine {
@@ -437,6 +473,98 @@ textarea {
   transition: transform 0.15s ease;
 }
 
+.bubble.mine {
+  background: linear-gradient(135deg, var(--sky-top), var(--sky-deep));
+  color: var(--white);
+  border-bottom-right-radius: 5px;
+  box-shadow: 0 3px 10px rgba(15, 61, 117, 0.25);
+}
+
+.bubble.theirs {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-bottom-left-radius: 5px;
+}
+
+.bubble-text {
+  white-space: pre-wrap;
+}
+
+.bubble-time {
+  align-self: flex-end;
+  font-family: var(--mono);
+  font-size: 10px;
+  opacity: 0.65;
+}
+
+.bubble-image {
+  width: 100%;
+  max-width: 220px;
+  border-radius: 12px;
+  display: block;
+  cursor: pointer;
+}
+
+.pending-bubble {
+  position: relative;
+  padding: 4px;
+}
+
+.pending-bubble .bubble-image {
+  opacity: 0.55;
+}
+
+.pending-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--white);
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bubble-row {
+  animation: bubble-in 0.2s ease;
+}
+
+.icon-btn,
+.attach-btn,
+.composer button[type="submit"],
+.logout-btn {
+  transition: transform 0.1s ease;
+}
+
+.icon-btn:active,
+.attach-btn:active,
+.composer button[type="submit"]:active,
+.logout-btn:active {
+  transform: scale(0.93);
+}
+
 .reply-hint {
   position: absolute;
   font-size: 18px;
@@ -462,6 +590,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  cursor: pointer;
 }
 
 .bubble.theirs .quote-block {
@@ -486,38 +615,6 @@ textarea {
   max-width: 220px;
 }
 
-.quick-actions {
-  display: flex;
-  gap: 8px;
-  padding: 8px 12px 0;
-  background: var(--white);
-  position: relative;
-}
-
-.quick-btn {
-  flex: 1;
-  padding: 9px 10px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  color: var(--navy);
-  font-family: var(--sans);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.quick-btn:disabled {
-  opacity: 0.5;
-}
-
-.meet-menu {
-  bottom: 46px;
-  top: auto;
-  left: 0;
-  right: auto;
-}
-
 .meet-block {
   display: flex;
   align-items: center;
@@ -539,6 +636,40 @@ textarea {
   font-weight: 700;
 }
 
+@keyframes flash-highlight {
+  0%,
+  100% {
+    background: transparent;
+  }
+  30% {
+    background: rgba(63, 140, 232, 0.25);
+  }
+}
+
+.flash-highlight {
+  animation: flash-highlight 1.2s ease;
+  border-radius: 14px;
+}
+
+/* ---------- Image lightbox ---------- */
+.image-lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 15, 33, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+  padding: 24px;
+}
+
+.image-lightbox img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 8px;
+}
+
+/* ---------- Reply preview ---------- */
 .reply-preview {
   display: flex;
   align-items: center;
@@ -567,41 +698,37 @@ textarea {
   flex-shrink: 0;
 }
 
-.bubble.mine {
-  background: linear-gradient(135deg, var(--sky-top), var(--sky-deep));
-  color: var(--white);
-  border-bottom-right-radius: 5px;
-  box-shadow: 0 3px 10px rgba(15, 61, 117, 0.25);
-}
-
-.bubble.theirs {
-  background: var(--white);
-  border: 1px solid var(--line);
-  border-bottom-left-radius: 5px;
-}
-
-.bubble-text {
-  white-space: pre-wrap;
-}
-
-.bubble-time {
-  align-self: flex-end;
-  font-family: var(--mono);
-  font-size: 10px;
-  opacity: 0.65;
-}
-
 /* ---------- Composer ---------- */
 .composer {
   display: flex;
+  align-items: center;
   gap: 8px;
   padding: 12px;
   background: var(--white);
   border-top: 1px solid var(--line);
 }
 
-.composer input {
+.attach-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--sky-deep);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.attach-btn:disabled {
+  opacity: 0.6;
+}
+
+.composer input[type="text"] {
   flex: 1;
+  min-width: 0;
   padding: 13px 16px;
   border-radius: 24px;
   border: 1.5px solid var(--line);
@@ -611,13 +738,13 @@ textarea {
   color: var(--navy);
 }
 
-.composer input:focus {
+.composer input[type="text"]:focus {
   outline: none;
   background: var(--white);
   border-color: var(--sky-top);
 }
 
-.composer button {
+.composer button[type="submit"] {
   width: 46px;
   height: 46px;
   border: none;

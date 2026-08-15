@@ -1,4 +1,3 @@
-// Tiny synthesized sounds — no audio files needed.
 let ctx;
 function getCtx() {
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();

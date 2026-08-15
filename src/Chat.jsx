@@ -6,7 +6,7 @@ import { playSend, playReceive } from "./sounds.js";
 const HIDDEN_KEY_PREFIX = "plane_hidden_";
 const LONG_PRESS_MS = 420;
 const TYPING_TIMEOUT_MS = 2500;
-const MOVE_CANCEL_PX = 12; // ignore natural finger jitter while long-pressing
+const MOVE_CANCEL_PX = 12;
 const SWIPE_TRIGGER_PX = 56;
 const SWIPE_MAX_PX = 80;
 const HEARTBEAT_MS = 20000;
@@ -20,6 +20,46 @@ function loadHidden(me) {
 }
 function saveHidden(me, set) {
   localStorage.setItem(HIDDEN_KEY_PREFIX + me, JSON.stringify([...set]));
+}
+
+function IconClock({ size = 15 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M12 7v5l3.2 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function IconCamera({ size = 20 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <path
+        d="M4 8.5c0-.83.67-1.5 1.5-1.5H8l1.2-1.6c.19-.25.48-.4.8-.4h4c.32 0 .61.15.8.4L16 7h2.5c.83 0 1.5.67 1.5 1.5v9c0 .83-.67 1.5-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-9z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="13" r="3.4" stroke="currentColor" strokeWidth="1.7" />
+    </svg>
+  );
+}
+
+function IconSpinner({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className="spin">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.2" opacity="0.25" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function IconPlaneSmall({ size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M21 11l-7-4V4.5a1.5 1.5 0 0 0-3 0V7l-7 4v2l7-2.2V16l-2 1.5V19l3.5-1 3.5 1v-1.5L14 16v-5.2l7 2.2v-2z" />
+    </svg>
+  );
 }
 
 function formatTime(iso) {
@@ -39,12 +79,7 @@ function formatLastSeen(iso) {
   return `Last seen ${day}d ago`;
 }
 
-const MEET_OPTIONS = [
-  { label: "15 min", minutes: 15 },
-  { label: "30 min", minutes: 30 },
-  { label: "1 hour", minutes: 60 },
-  { label: "2 hours", minutes: 120 },
-];
+const MEET_PRESETS = [15, 30, 60, 120];
 
 function formatCountdown(ms) {
   if (ms <= 0) return null;
@@ -66,13 +101,17 @@ function MeetCountdown({ target }) {
   const label = formatCountdown(remaining);
   return (
     <div className="meet-block">
-      <span className="meet-icon">⏱</span>
+      <span className="meet-icon">
+        <IconClock size={13} />
+      </span>
       {label ? (
         <span>
           Meets in <strong>{label}</strong>
         </span>
       ) : (
-        <span className="meet-due">It's time! ✈️</span>
+        <span className="meet-due">
+          It's time <IconPlaneSmall size={13} />
+        </span>
       )}
     </div>
   );
@@ -92,7 +131,11 @@ export default function Chat({ me, other, onLogout }) {
   const [swipeId, setSwipeId] = useState(null);
   const [swipeX, setSwipeX] = useState(0);
   const [meetPickerOpen, setMeetPickerOpen] = useState(false);
+  const [customMinutes, setCustomMinutes] = useState("");
   const [otherLastSeen, setOtherLastSeen] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [pendingImage, setPendingImage] = useState(null);
+  const [fullscreenImage, setFullscreenImage] = useState(null);
   const [, forceTick] = useState(0);
 
   const bottomRef = useRef(null);
@@ -102,8 +145,8 @@ export default function Chat({ me, other, onLogout }) {
   const suppressClickRef = useRef(false);
   const firstLoadRef = useRef(true);
   const inputRef = useRef(null);
+  const fileInputRef = useRef(null);
 
-  // gesture tracking for the currently pressed bubble
   const gestureRef = useRef({ id: null, startX: 0, startY: 0, mode: null, moved: false });
 
   const isInstalled =
@@ -186,7 +229,6 @@ export default function Chat({ me, other, onLogout }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isInstalled]);
 
-  // Heartbeat: record that *I* was active, so the other person can see "Last seen"
   useEffect(() => {
     function beat() {
       supabase
@@ -207,7 +249,6 @@ export default function Chat({ me, other, onLogout }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me]);
 
-  // Fetch + live-subscribe to the other person's last-seen timestamp
   useEffect(() => {
     supabase
       .from("last_seen")
@@ -229,7 +270,6 @@ export default function Chat({ me, other, onLogout }) {
     return () => supabase.removeChannel(channel);
   }, [other]);
 
-  // Re-render every 30s so the "Last seen Xm ago" label stays fresh
   useEffect(() => {
     const id = setInterval(() => forceTick((n) => n + 1), 30000);
     return () => clearInterval(id);
@@ -242,13 +282,13 @@ export default function Chat({ me, other, onLogout }) {
       return;
     }
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, pendingImage]);
 
   function notifyIfHidden(message) {
     if (document.visibilityState === "visible") return;
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     new Notification("plane", {
-      body: message.content,
+      body: message.image_url ? "Photo" : message.content,
       icon: "/icon-192.png",
       vibrate: [80, 40, 80],
     });
@@ -274,6 +314,7 @@ export default function Chat({ me, other, onLogout }) {
     playSend();
     const payload = { sender: me, content };
     if (replyTo) {
+      payload.reply_to_id = replyTo.id;
       payload.reply_sender = replyTo.sender;
       payload.reply_content = replyTo.content;
     }
@@ -283,14 +324,62 @@ export default function Chat({ me, other, onLogout }) {
   }
 
   async function pickMeet(minutes) {
+    if (!minutes || minutes <= 0) return;
     setMeetPickerOpen(false);
+    setCustomMinutes("");
     const target = new Date(Date.now() + minutes * 60000).toISOString();
-    const label = MEET_OPTIONS.find((o) => o.minutes === minutes)?.label || `${minutes} min`;
+    const label =
+      minutes % 60 === 0 && minutes >= 60 ? `${minutes / 60}h` : `${minutes} min`;
     const { error } = await supabase
       .from("messages")
       .insert({ sender: me, content: `Let's meet in ${label}`, meet_at: target });
     if (error) console.error(error);
   }
+
+  function submitCustomMeet(e) {
+    e.preventDefault();
+    const minutes = parseInt(customMinutes, 10);
+    if (!minutes || minutes <= 0) return;
+    pickMeet(minutes);
+  }
+
+  // --- Images ---
+  async function handleImagePick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const previewUrl = URL.createObjectURL(file);
+    setPendingImage(previewUrl);
+    setUploading(true);
+    try {
+      const ext = file.name.split(".").pop() || "jpg";
+      const path = `${me}/${Date.now()}.${ext}`;
+      const { error: uploadError } = await supabase.storage
+        .from("chat-images")
+        .upload(path, file, { contentType: file.type });
+      if (uploadError) throw uploadError;
+      const { data: pub } = supabase.storage.from("chat-images").getPublicUrl(path);
+      const payload = { sender: me, content: "", image_url: pub.publicUrl };
+      if (replyTo) {
+        payload.reply_to_id = replyTo.id;
+        payload.reply_sender = replyTo.sender;
+        payload.reply_content = replyTo.content;
+      }
+      setReplyTo(null);
+      playSend();
+      const { error } = await supabase.from("messages").insert(payload);
+      if (error) throw error;
+    } catch (err) {
+      console.error(err);
+      showToast("Couldn't send image");
+    } finally {
+      setUploading(false);
+      setPendingImage(null);
+      URL.revokeObjectURL(previewUrl);
+    }
+  }
+
+  // --- Gesture handling: long-press (select) vs horizontal swipe (reply) ---
   function onBubblePointerDown(e, id) {
     gestureRef.current = {
       id,
@@ -350,8 +439,20 @@ export default function Chat({ me, other, onLogout }) {
   }
 
   function startReply(message) {
-    setReplyTo({ id: message.id, sender: message.sender, content: message.content });
+    setReplyTo({ id: message.id, sender: message.sender, content: message.image_url ? "Photo" : message.content });
     inputRef.current?.focus();
+  }
+
+  function scrollToMessage(id) {
+    if (!id) return;
+    const el = document.getElementById(`msg-${id}`);
+    if (!el) {
+      showToast("Original message not loaded");
+      return;
+    }
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("flash-highlight");
+    setTimeout(() => el.classList.remove("flash-highlight"), 1200);
   }
 
   function enterSelection(id) {
@@ -386,7 +487,7 @@ export default function Chat({ me, other, onLogout }) {
 
   function copySelected() {
     const ordered = messages.filter((m) => selectedIds.has(m.id));
-    const text = ordered.map((m) => m.content).join("\n");
+    const text = ordered.map((m) => (m.image_url ? "[photo]" : m.content)).join("\n");
     navigator.clipboard?.writeText(text).then(() => showToast("Copied"));
     exitSelection();
   }
@@ -475,6 +576,33 @@ export default function Chat({ me, other, onLogout }) {
           </div>
           <div className="header-actions">
             <div className="menu-wrap">
+              <button className="icon-btn kebab" onClick={() => setMeetPickerOpen((v) => !v)} aria-label="Let's meet">
+                <IconClock />
+              </button>
+              {meetPickerOpen && (
+                <>
+                  <div className="menu-overlay" onClick={() => setMeetPickerOpen(false)} />
+                  <div className="dropdown-menu meet-menu">
+                    {MEET_PRESETS.map((min) => (
+                      <button key={min} className="dropdown-item" onClick={() => pickMeet(min)}>
+                        In {min >= 60 ? `${min / 60}h` : `${min} min`}
+                      </button>
+                    ))}
+                    <form className="custom-meet-form" onSubmit={submitCustomMeet}>
+                      <input
+                        type="number"
+                        min="1"
+                        placeholder="Custom minutes"
+                        value={customMinutes}
+                        onChange={(e) => setCustomMinutes(e.target.value)}
+                      />
+                      <button type="submit">Set</button>
+                    </form>
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="menu-wrap">
               <button className="icon-btn kebab" onClick={() => setMenuOpen((v) => !v)} aria-label="More options">
                 ⋮
               </button>
@@ -505,6 +633,7 @@ export default function Chat({ me, other, onLogout }) {
           return (
             <div
               key={m.id}
+              id={`msg-${m.id}`}
               className={`bubble-row ${mine ? "mine" : "theirs"} ${isSelected ? "selected" : ""}`}
               onPointerDown={(e) => onBubblePointerDown(e, m.id)}
               onPointerMove={(e) => onBubblePointerMove(e, m.id)}
@@ -529,22 +658,56 @@ export default function Chat({ me, other, onLogout }) {
                 style={{ transform: `translateX(${offset}px)` }}
               >
                 {m.reply_content && (
-                  <div className="quote-block">
+                  <div
+                    className="quote-block"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      scrollToMessage(m.reply_to_id);
+                    }}
+                  >
                     <span className="quote-sender">{m.reply_sender}</span>
                     <span className="quote-text">{m.reply_content}</span>
                   </div>
                 )}
-                <span className="bubble-text">{m.content}</span>
+                {m.image_url ? (
+                  <img
+                    src={m.image_url}
+                    alt=""
+                    className="bubble-image"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFullscreenImage(m.image_url);
+                    }}
+                  />
+                ) : (
+                  <span className="bubble-text">{m.content}</span>
+                )}
                 {m.meet_at && <MeetCountdown target={m.meet_at} />}
                 <span className="bubble-time">{formatTime(m.created_at)}</span>
               </div>
             </div>
           );
         })}
+        {pendingImage && (
+          <div className="bubble-row mine">
+            <div className="bubble mine pending-bubble">
+              <img src={pendingImage} alt="" className="bubble-image" />
+              <span className="pending-overlay">
+                <IconSpinner />
+              </span>
+            </div>
+          </div>
+        )}
         <div ref={bottomRef} />
       </div>
 
       {toast && <div className="toast">{toast}</div>}
+
+      {fullscreenImage && (
+        <div className="image-lightbox" onClick={() => setFullscreenImage(null)}>
+          <img src={fullscreenImage} alt="" />
+        </div>
+      )}
 
       {replyTo && (
         <div className="reply-preview">
@@ -558,27 +721,23 @@ export default function Chat({ me, other, onLogout }) {
         </div>
       )}
 
-      <div className="quick-actions">
-        <div className="menu-wrap">
-          <button className="quick-btn" onClick={() => setMeetPickerOpen((v) => !v)}>
-            ⏱ Let's meet
-          </button>
-          {meetPickerOpen && (
-            <>
-              <div className="menu-overlay" onClick={() => setMeetPickerOpen(false)} />
-              <div className="dropdown-menu meet-menu">
-                {MEET_OPTIONS.map((o) => (
-                  <button key={o.minutes} className="dropdown-item" onClick={() => pickMeet(o.minutes)}>
-                    In {o.label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-
       <form className="composer" onSubmit={sendMessage}>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={handleImagePick}
+        />
+        <button
+          type="button"
+          className="attach-btn"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploading}
+          aria-label="Send photo"
+        >
+          {uploading ? <IconSpinner /> : <IconCamera />}
+        </button>
         <input
           ref={inputRef}
           type="text"

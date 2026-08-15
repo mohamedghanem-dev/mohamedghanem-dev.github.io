@@ -7,11 +7,9 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from([...rawData].map((c) => c.charCodeAt(0)));
 }
 
-// Subscribes the current installed app to Web Push and saves the subscription
-// in Supabase so the edge function (see NOTIFICATIONS.md) can send to it later.
 export async function subscribePush(username) {
   const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
-  if (!vapidKey) return; // push not configured yet, skip silently
+  if (!vapidKey) return;
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
 
   try {

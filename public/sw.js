@@ -17,7 +17,6 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// Network-first for navigation/app files, cache fallback (keeps chat fresh, app still opens offline)
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(
@@ -31,8 +30,6 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-// Real push notifications (arrive even when the app is fully closed).
-// Requires the backend piece described in NOTIFICATIONS.md to actually send a push.
 self.addEventListener("push", (event) => {
   let data = {};
   try {

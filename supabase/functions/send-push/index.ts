@@ -1,5 +1,5 @@
-// Deploy this from the Supabase Dashboard: Edge Functions -> Deploy a new function -> name it "send-push"
-// -> paste this file's content. Then set the two secrets listed in NOTIFICATIONS.md.
+// Deploy from Supabase Dashboard: Edge Functions -> Deploy a new function -> name it "send-push"
+// -> paste this file's content. Then set the secrets listed in NOTIFICATIONS.md.
 // A Database Webhook (Database -> Webhooks) on INSERT into "messages" calls this function.
 
 import webpush from "npm:web-push@3.6.7";
@@ -9,7 +9,7 @@ const OTHER = { lion: "cat", cat: "lion" };
 Deno.serve(async (req) => {
   try {
     const payload = await req.json();
-    const message = payload.record; // { sender, content, ... }
+    const message = payload.record; // { sender, content, image_url, ... }
     if (!message) return new Response("no record", { status: 400 });
 
     const recipient = OTHER[message.sender];
@@ -37,11 +37,12 @@ Deno.serve(async (req) => {
     }
 
     const subscription = rows[0].subscription;
+    const body = message.image_url ? "📷 Photo" : message.content;
     await webpush.sendNotification(
       subscription,
       JSON.stringify({
         title: "plane",
-        body: message.content,
+        body,
         url: "/",
         vibrate: [80, 40, 80],
       })
