@@ -11,5 +11,7 @@ if (!url || !key) {
 }
 
 export const supabase = createClient(url, key, {
-  auth: { persistSession: false },
+  // Keep the signed-in session: every request and the realtime socket must
+  // carry the user's JWT, otherwise RLS sees role anon and denies everything.
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
 });

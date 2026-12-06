@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { supabase } from "./supabaseClient.js";
+import { emailForUsername } from "./auth.js";
 
 export default function Login({ onLogin }) {
   const [username, setUsername] = useState("");
@@ -13,14 +14,14 @@ export default function Login({ onLogin }) {
     setLoading(true);
 
     const uname = username.trim().toLowerCase();
-    const { data, error: rpcError } = await supabase.rpc("login", {
-      p_username: uname,
-      p_password: password,
+    const { data, error: authError } = await supabase.auth.signInWithPassword({
+      email: emailForUsername(uname),
+      password,
     });
 
     setLoading(false);
 
-    if (rpcError || !data || data.length === 0) {
+    if (authError || !data?.session) {
       setError("Wrong username or password.");
       return;
     }
