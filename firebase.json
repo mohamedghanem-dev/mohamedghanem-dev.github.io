@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "site": "plane-chat-45a9b",
+    "site": "plane-chat",
     "public": "dist",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [{ "source": "**", "destination": "/index.html" }]
