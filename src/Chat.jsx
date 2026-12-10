@@ -2,6 +2,12 @@ import React, { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabaseClient.js";
 import { subscribePush } from "./push.js";
 import { playSend, playReceive } from "./sounds.js";
+import { compressToWebp } from "./image.js";
+import Composer from "./Composer.jsx";
+import MessageBubble, { dayLabel } from "./MessageBubble.jsx";
+import { ActionSheet, Lightbox, PhotoPreview, ProfileSheet } from "./ui.jsx";
+import StickerPicker from "./StickerPicker.jsx";
+import { IconClock } from "./icons.jsx";
 
 const HIDDEN_KEY_PREFIX = "plane_hidden_";
 const LONG_PRESS_MS = 420;
@@ -10,6 +16,7 @@ const MOVE_CANCEL_PX = 12;
 const SWIPE_TRIGGER_PX = 56;
 const SWIPE_MAX_PX = 80;
 const HEARTBEAT_MS = 20000;
+const MEET_PRESETS = [15, 30, 60, 120];
 
 function loadHidden(me) {
   try {
@@ -22,136 +29,56 @@ function saveHidden(me, set) {
   localStorage.setItem(HIDDEN_KEY_PREFIX + me, JSON.stringify([...set]));
 }
 
-function IconClock({ size = 15 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M12 7v5l3.2 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function IconCamera({ size = 20 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <path
-        d="M4 8.5c0-.83.67-1.5 1.5-1.5H8l1.2-1.6c.19-.25.48-.4.8-.4h4c.32 0 .61.15.8.4L16 7h2.5c.83 0 1.5.67 1.5 1.5v9c0 .83-.67 1.5-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-9z"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinejoin="round"
-      />
-      <circle cx="12" cy="13" r="3.4" stroke="currentColor" strokeWidth="1.7" />
-    </svg>
-  );
-}
-
-function IconSpinner({ size = 18 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className="spin">
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.2" opacity="0.25" />
-      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function IconPlaneSmall({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M21 11l-7-4V4.5a1.5 1.5 0 0 0-3 0V7l-7 4v2l7-2.2V16l-2 1.5V19l3.5-1 3.5 1v-1.5L14 16v-5.2l7 2.2v-2z" />
-    </svg>
-  );
-}
-
-function formatTime(iso) {
-  const d = new Date(iso);
-  return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
-}
-
 function formatLastSeen(iso) {
   if (!iso) return null;
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const min = Math.floor(diffMs / 60000);
-  if (min < 1) return "Last seen just now";
-  if (min < 60) return `Last seen ${min}m ago`;
+  const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (min < 1) return "last seen just now";
+  if (min < 60) return `last seen ${min}m ago`;
   const hr = Math.floor(min / 60);
-  if (hr < 24) return `Last seen ${hr}h ago`;
-  const day = Math.floor(hr / 24);
-  return `Last seen ${day}d ago`;
+  if (hr < 24) return `last seen ${hr}h ago`;
+  return `last seen ${Math.floor(hr / 24)}d ago`;
 }
 
-const MEET_PRESETS = [15, 30, 60, 120];
-
-function formatCountdown(ms) {
-  if (ms <= 0) return null;
-  const totalSec = Math.floor(ms / 1000);
-  const h = Math.floor(totalSec / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  const pad = (n) => String(n).padStart(2, "0");
-  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
-}
-
-function MeetCountdown({ target }) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const remaining = new Date(target).getTime() - now;
-  const label = formatCountdown(remaining);
-  return (
-    <div className="meet-block">
-      <span className="meet-icon">
-        <IconClock size={13} />
-      </span>
-      {label ? (
-        <span>
-          Meets in <strong>{label}</strong>
-        </span>
-      ) : (
-        <span className="meet-due">
-          It's time <IconPlaneSmall size={13} />
-        </span>
-      )}
-    </div>
-  );
+function storagePathFromUrl(url) {
+  const marker = "/object/public/chat-images/";
+  const i = url?.indexOf(marker);
+  return i >= 0 ? decodeURIComponent(url.slice(i + marker.length).split("?")[0]) : null;
 }
 
 export default function Chat({ me, other, onLogout }) {
   const [messages, setMessages] = useState([]);
+  const [profiles, setProfiles] = useState({});
   const [text, setText] = useState("");
   const [otherOnline, setOtherOnline] = useState(false);
   const [otherTyping, setOtherTyping] = useState(false);
+  const [otherLastSeen, setOtherLastSeen] = useState(null);
   const [hidden, setHidden] = useState(() => loadHidden(me));
-  const [selecting, setSelecting] = useState(false);
-  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [consumed, setConsumed] = useState(() => new Set());
   const [toast, setToast] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [replyTo, setReplyTo] = useState(null); // { id, sender, content }
-  const [swipeId, setSwipeId] = useState(null);
-  const [swipeX, setSwipeX] = useState(0);
+  const [replyTo, setReplyTo] = useState(null);
+  const [actionFor, setActionFor] = useState(null);
+  const [photo, setPhoto] = useState(null);
+  const [sendingPhoto, setSendingPhoto] = useState(false);
+  const [lightbox, setLightbox] = useState(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [savingAvatar, setSavingAvatar] = useState(false);
   const [meetPickerOpen, setMeetPickerOpen] = useState(false);
   const [customMinutes, setCustomMinutes] = useState("");
-  const [otherLastSeen, setOtherLastSeen] = useState(null);
-  const [uploading, setUploading] = useState(false);
-  const [pendingImage, setPendingImage] = useState(null);
-  const [fullscreenImage, setFullscreenImage] = useState(null);
-  const [, forceTick] = useState(0);
+  const [swipe, setSwipe] = useState({ id: null, x: 0 });
+  const [stickersOpen, setStickersOpen] = useState(false);
 
   const bottomRef = useRef(null);
   const channelRef = useRef(null);
   const otherTypingTimeoutRef = useRef(null);
   const pressTimerRef = useRef(null);
-  const suppressClickRef = useRef(false);
+  const suppressTapRef = useRef(false);
   const firstLoadRef = useRef(true);
   const inputRef = useRef(null);
-  const fileInputRef = useRef(null);
-
-  const gestureRef = useRef({ id: null, startX: 0, startY: 0, mode: null, moved: false });
+  const gestureRef = useRef({ id: null, startX: 0, startY: 0, mode: null });
 
   const isInstalled =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    window.navigator.standalone === true;
+    window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 
   useEffect(() => {
     let cancelled = false;
@@ -163,6 +90,17 @@ export default function Chat({ me, other, onLogout }) {
       .then(({ data }) => {
         if (!cancelled && data) setMessages(data.reverse());
       });
+    supabase
+      .from("profiles")
+      .select("*")
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        const map = {};
+        data.forEach((p) => {
+          map[p.username] = p.avatar_url;
+        });
+        setProfiles(map);
+      });
     return () => {
       cancelled = true;
     };
@@ -171,35 +109,39 @@ export default function Chat({ me, other, onLogout }) {
   useEffect(() => {
     const channel = supabase
       .channel("messages-changes")
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "messages" },
-        (payload) => {
-          setMessages((prev) => [...prev, payload.new]);
-          if (payload.new.sender === other) {
-            playReceive();
-            notifyIfHidden(payload.new);
-          }
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
+        setMessages((prev) => [...prev, payload.new]);
+        if (payload.new.sender === other) {
+          playReceive();
+          notifyIfHidden(payload.new);
         }
-      )
-      .on(
-        "postgres_changes",
-        { event: "DELETE", schema: "public", table: "messages" },
-        (payload) => {
-          setMessages((prev) => prev.filter((m) => m.id !== payload.old.id));
-        }
-      )
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, (payload) => {
+        setMessages((prev) => prev.map((m) => (m.id === payload.new.id ? { ...m, ...payload.new } : m)));
+      })
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "messages" }, (payload) => {
+        setMessages((prev) => prev.filter((m) => m.id !== payload.old.id));
+      })
       .subscribe();
     return () => supabase.removeChannel(channel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [other]);
 
   useEffect(() => {
-    const channel = supabase.channel("presence-room", {
-      config: { presence: { key: me } },
-    });
-    channelRef.current = channel;
+    const channel = supabase
+      .channel("profiles-changes")
+      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, (payload) => {
+        const row = payload.new || payload.old;
+        if (!row?.username) return;
+        setProfiles((prev) => ({ ...prev, [row.username]: row.avatar_url }));
+      })
+      .subscribe();
+    return () => supabase.removeChannel(channel);
+  }, []);
 
+  useEffect(() => {
+    const channel = supabase.channel("presence-room", { config: { presence: { key: me } } });
+    channelRef.current = channel;
     channel
       .on("presence", { event: "sync" }, () => {
         const state = channel.presenceState();
@@ -212,11 +154,8 @@ export default function Chat({ me, other, onLogout }) {
         otherTypingTimeoutRef.current = setTimeout(() => setOtherTyping(false), TYPING_TIMEOUT_MS);
       })
       .subscribe(async (status) => {
-        if (status === "SUBSCRIBED") {
-          await channel.track({ online_at: new Date().toISOString() });
-        }
+        if (status === "SUBSCRIBED") await channel.track({ online_at: new Date().toISOString() });
       });
-
     return () => {
       supabase.removeChannel(channel);
       channelRef.current = null;
@@ -258,7 +197,6 @@ export default function Chat({ me, other, onLogout }) {
       .then(({ data }) => {
         if (data) setOtherLastSeen(data.last_active);
       });
-
     const channel = supabase
       .channel("last-seen-changes")
       .on(
@@ -271,24 +209,19 @@ export default function Chat({ me, other, onLogout }) {
   }, [other]);
 
   useEffect(() => {
-    const id = setInterval(() => forceTick((n) => n + 1), 30000);
-    return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
     if (firstLoadRef.current) {
       firstLoadRef.current = false;
       bottomRef.current?.scrollIntoView();
       return;
     }
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, pendingImage]);
+  }, [messages, photo]);
 
   function notifyIfHidden(message) {
     if (document.visibilityState === "visible") return;
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     new Notification("plane", {
-      body: message.image_url ? "Photo" : message.content,
+      body: message.view_limit || message.image_url || message.sticker_url ? "Photo" : message.content,
       icon: "/icon-192.png",
       vibrate: [80, 40, 80],
     });
@@ -296,31 +229,69 @@ export default function Chat({ me, other, onLogout }) {
 
   function showToast(msg) {
     setToast(msg);
-    setTimeout(() => setToast(""), 1800);
+    setTimeout(() => setToast(""), 1900);
   }
 
-  function handleTextChange(e) {
-    setText(e.target.value);
-    const channel = channelRef.current;
-    if (!channel) return;
-    channel.send({ type: "broadcast", event: "typing", payload: { user: me } });
+  function handleTextChange(value) {
+    setText(value);
+    channelRef.current?.send({ type: "broadcast", event: "typing", payload: { user: me } });
   }
 
-  async function sendMessage(e) {
-    e.preventDefault();
+  function replyPayload(target) {
+    if (!target) return {};
+    return {
+      reply_to_id: target.id,
+      reply_sender: target.sender,
+      reply_content: target.sticker_url ? "Sticker" : target.image_url ? "Photo" : target.content,
+    };
+  }
+
+  async function sendMessage() {
     const content = text.trim();
     if (!content) return;
+    const payload = { sender: me, content, ...replyPayload(replyTo) };
     setText("");
-    playSend();
-    const payload = { sender: me, content };
-    if (replyTo) {
-      payload.reply_to_id = replyTo.id;
-      payload.reply_sender = replyTo.sender;
-      payload.reply_content = replyTo.content;
-    }
     setReplyTo(null);
+    playSend();
     const { error } = await supabase.from("messages").insert(payload);
-    if (error) console.error(error);
+    if (error) {
+      console.error(error);
+      showToast("Couldn't send");
+    }
+  }
+
+  async function sendSticker(url) {
+    setStickersOpen(false);
+    playSend();
+    const { error } = await supabase
+      .from("messages")
+      .insert({ sender: me, content: "", sticker_url: url, ...replyPayload(replyTo) });
+    if (error) {
+      console.error(error);
+      showToast("Couldn't send sticker");
+    } else {
+      setReplyTo(null);
+    }
+  }
+
+  async function sendGif(url) {
+    setStickersOpen(false);
+    playSend();
+    const { error } = await supabase
+      .from("messages")
+      .insert({ sender: me, content: "", image_url: url, ...replyPayload(replyTo) });
+    if (error) {
+      console.error(error);
+      showToast("Couldn't send GIF");
+    } else {
+      setReplyTo(null);
+    }
+  }
+
+  async function saveSticker(message) {
+    setActionFor(null);
+    const { error } = await supabase.from("stickers").insert({ owner: me, url: message.sticker_url });
+    showToast(error ? "Couldn't save sticker" : "Saved to my stickers");
   }
 
   async function pickMeet(minutes) {
@@ -328,84 +299,108 @@ export default function Chat({ me, other, onLogout }) {
     setMeetPickerOpen(false);
     setCustomMinutes("");
     const target = new Date(Date.now() + minutes * 60000).toISOString();
-    const label =
-      minutes % 60 === 0 && minutes >= 60 ? `${minutes / 60}h` : `${minutes} min`;
+    const label = minutes % 60 === 0 && minutes >= 60 ? `${minutes / 60}h` : `${minutes} min`;
     const { error } = await supabase
       .from("messages")
       .insert({ sender: me, content: `Let's meet in ${label}`, meet_at: target });
     if (error) console.error(error);
   }
 
-  function submitCustomMeet(e) {
-    e.preventDefault();
-    const minutes = parseInt(customMinutes, 10);
-    if (!minutes || minutes <= 0) return;
-    pickMeet(minutes);
-  }
-
-  // --- Images ---
-  async function handleImagePick(e) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    const previewUrl = URL.createObjectURL(file);
-    setPendingImage(previewUrl);
-    setUploading(true);
+  // ---- photos ----
+  async function handleImagePick(file) {
     try {
-      const ext = file.name.split(".").pop() || "jpg";
-      const path = `${me}/${Date.now()}.${ext}`;
-      const { error: uploadError } = await supabase.storage
-        .from("chat-images")
-        .upload(path, file, { contentType: file.type });
-      if (uploadError) throw uploadError;
-      const { data: pub } = supabase.storage.from("chat-images").getPublicUrl(path);
-      const payload = { sender: me, content: "", image_url: pub.publicUrl };
-      if (replyTo) {
-        payload.reply_to_id = replyTo.id;
-        payload.reply_sender = replyTo.sender;
-        payload.reply_content = replyTo.content;
-      }
-      setReplyTo(null);
-      playSend();
-      const { error } = await supabase.from("messages").insert(payload);
-      if (error) throw error;
+      const { file: webp, bytes } = await compressToWebp(file);
+      setPhoto({ file: webp, bytes, url: URL.createObjectURL(webp), limit: null });
     } catch (err) {
       console.error(err);
-      showToast("Couldn't send image");
-    } finally {
-      setUploading(false);
-      setPendingImage(null);
-      URL.revokeObjectURL(previewUrl);
+      showToast("Couldn't read that image");
     }
   }
 
-  // --- Gesture handling: long-press (select) vs horizontal swipe (reply) ---
-  function onBubblePointerDown(e, id) {
-    gestureRef.current = {
-      id,
-      startX: e.clientX,
-      startY: e.clientY,
-      mode: null,
-      moved: false,
-    };
+  async function sendPhoto() {
+    if (!photo) return;
+    setSendingPhoto(true);
+    try {
+      const path = `${me}/${Date.now()}.webp`;
+      const { error: uploadError } = await supabase.storage
+        .from("chat-images")
+        .upload(path, photo.file, { contentType: "image/webp", cacheControl: "31536000" });
+      if (uploadError) throw uploadError;
+      const { data: pub } = supabase.storage.from("chat-images").getPublicUrl(path);
+      const payload = {
+        sender: me,
+        content: "",
+        image_url: pub.publicUrl,
+        view_limit: photo.limit,
+        ...replyPayload(replyTo),
+      };
+      const { error } = await supabase.from("messages").insert(payload);
+      if (error) throw error;
+      URL.revokeObjectURL(photo.url);
+      setPhoto(null);
+      setReplyTo(null);
+      playSend();
+    } catch (err) {
+      console.error(err);
+      showToast("Couldn't send photo");
+    } finally {
+      setSendingPhoto(false);
+    }
+  }
+
+  async function openLimited(message) {
+    if (message.sender === me) {
+      setLightbox({ url: message.image_url, limited: false, remaining: 0 });
+      return;
+    }
+    const { data, error } = await supabase.rpc("open_limited_photo", { p_id: message.id });
+    const row = Array.isArray(data) ? data[0] : data;
+    if (error) {
+      console.error(error);
+      showToast("Couldn't open photo");
+      return;
+    }
+    if (!row?.allowed) {
+      setConsumed((prev) => new Set(prev).add(message.id));
+      showToast("This photo can't be opened again");
+      return;
+    }
+    setLightbox({ url: row.image_url, limited: true, remaining: row.remaining ?? 0, id: message.id });
+    setMessages((prev) =>
+      prev.map((m) => (m.id === message.id ? { ...m, views: (m.views || 0) + 1 } : m))
+    );
+  }
+
+  function closeLightbox() {
+    if (lightbox?.limited && lightbox.remaining === 0 && lightbox.id) {
+      setConsumed((prev) => new Set(prev).add(lightbox.id));
+    }
+    setLightbox(null);
+  }
+
+  // ---- gestures ----
+  function onPointerDown(e, message) {
+    gestureRef.current = { id: message.id, startX: e.clientX, startY: e.clientY, mode: null };
     pressTimerRef.current = setTimeout(() => {
-      if (gestureRef.current.id === id && gestureRef.current.mode === null) {
-        enterSelection(id);
-        gestureRef.current.mode = "select";
+      if (gestureRef.current.id === message.id && gestureRef.current.mode === null) {
+        gestureRef.current.mode = "action";
+        suppressTapRef.current = true;
+        if (navigator.vibrate) navigator.vibrate(12);
+        setActionFor(message);
       }
     }, LONG_PRESS_MS);
   }
 
-  function onBubblePointerMove(e, id) {
+  function onPointerMove(e, message) {
     const g = gestureRef.current;
-    if (g.id !== id || g.mode === "select") return;
+    if (g.id !== message.id || g.mode === "action") return;
     const dx = e.clientX - g.startX;
     const dy = e.clientY - g.startY;
     if (g.mode === null) {
       if (Math.abs(dx) > MOVE_CANCEL_PX && Math.abs(dx) > Math.abs(dy) * 1.3) {
         g.mode = "swipe";
         clearTimeout(pressTimerRef.current);
-        setSwipeId(id);
+        setSwipe({ id: message.id, x: 0 });
       } else if (Math.abs(dy) > MOVE_CANCEL_PX || Math.abs(dx) > MOVE_CANCEL_PX) {
         g.mode = "scroll";
         clearTimeout(pressTimerRef.current);
@@ -413,34 +408,37 @@ export default function Chat({ me, other, onLogout }) {
     }
     if (g.mode === "swipe") {
       const clamped = Math.max(-SWIPE_MAX_PX, Math.min(SWIPE_MAX_PX, dx));
-      setSwipeX(clamped);
+      setSwipe({ id: message.id, x: clamped });
     }
   }
 
-  function onBubblePointerUp(id, message) {
+  function onPointerUp(message) {
     const g = gestureRef.current;
     clearTimeout(pressTimerRef.current);
     if (g.mode === "swipe") {
-      if (Math.abs(swipeX) >= SWIPE_TRIGGER_PX) {
+      if (Math.abs(swipe.x) >= SWIPE_TRIGGER_PX) {
         startReply(message);
         if (navigator.vibrate) navigator.vibrate(12);
       }
-      setSwipeId(null);
-      setSwipeX(0);
+      setSwipe({ id: null, x: 0 });
     }
-    gestureRef.current = { id: null, startX: 0, startY: 0, mode: null, moved: false };
+    gestureRef.current = { id: null, startX: 0, startY: 0, mode: null };
   }
 
-  function onBubblePointerCancel() {
+  function onPointerCancel() {
     clearTimeout(pressTimerRef.current);
-    setSwipeId(null);
-    setSwipeX(0);
-    gestureRef.current = { id: null, startX: 0, startY: 0, mode: null, moved: false };
+    setSwipe({ id: null, x: 0 });
+    gestureRef.current = { id: null, startX: 0, startY: 0, mode: null };
   }
 
   function startReply(message) {
-    setReplyTo({ id: message.id, sender: message.sender, content: message.image_url ? "Photo" : message.content });
-    inputRef.current?.focus();
+    setReplyTo({
+      id: message.id,
+      sender: message.sender,
+      content: message.sticker_url ? "Sticker" : message.image_url ? "Photo" : message.content,
+    });
+    setActionFor(null);
+    setTimeout(() => inputRef.current?.focus(), 30);
   }
 
   function scrollToMessage(id) {
@@ -455,307 +453,283 @@ export default function Chat({ me, other, onLogout }) {
     setTimeout(() => el.classList.remove("flash-highlight"), 1200);
   }
 
-  function enterSelection(id) {
-    setSelecting(true);
-    setSelectedIds(new Set([id]));
-    suppressClickRef.current = true;
-    if (navigator.vibrate) navigator.vibrate(15);
-  }
-
-  function tapMessage(id) {
-    if (suppressClickRef.current) {
-      suppressClickRef.current = false;
-      return;
+  // ---- message actions ----
+  async function reactTo(message, emoji) {
+    const next = { ...(message.reactions || {}) };
+    if (next[me] === emoji) delete next[me];
+    else next[me] = emoji;
+    setActionFor(null);
+    setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, reactions: next } : m)));
+    const { error } = await supabase.from("messages").update({ reactions: next }).eq("id", message.id);
+    if (error) {
+      console.error(error);
+      showToast("Couldn't react");
     }
-    if (!selecting) return;
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      if (next.size === 0) setSelecting(false);
-      return next;
-    });
   }
 
-  function exitSelection() {
-    setSelecting(false);
-    setSelectedIds(new Set());
+  function copyMessage(message) {
+    navigator.clipboard?.writeText(message.content || "").then(() => showToast("Copied"));
+    setActionFor(null);
   }
 
-  const selectedMessages = messages.filter((m) => selectedIds.has(m.id));
-  const allSelectedMine = selectedMessages.length > 0 && selectedMessages.every((m) => m.sender === me);
-
-  function copySelected() {
-    const ordered = messages.filter((m) => selectedIds.has(m.id));
-    const text = ordered.map((m) => (m.image_url ? "[photo]" : m.content)).join("\n");
-    navigator.clipboard?.writeText(text).then(() => showToast("Copied"));
-    exitSelection();
-  }
-
-  function deleteForMe() {
-    const next = new Set(hidden);
-    selectedIds.forEach((id) => next.add(id));
+  function deleteForMe(message) {
+    const next = new Set(hidden).add(message.id);
     setHidden(next);
     saveHidden(me, next);
+    setActionFor(null);
     showToast("Deleted for you");
-    exitSelection();
   }
 
-  async function deleteForEveryone() {
-    const ids = [...selectedIds];
-    exitSelection();
-    const { error } = await supabase.from("messages").delete().in("id", ids);
+  async function deleteForEveryone(message) {
+    setActionFor(null);
+    const patch = {
+      deleted_for_everyone: true,
+      deleted_at: new Date().toISOString(),
+      content: "",
+      image_url: null,
+      view_limit: null,
+      meet_at: null,
+      reactions: {},
+    };
+    const path = message.image_url ? storagePathFromUrl(message.image_url) : null;
+    const { error } = await supabase.from("messages").update(patch).eq("id", message.id);
     if (error) {
       console.error(error);
       showToast("Couldn't delete");
-    } else {
-      showToast("Deleted for everyone");
+      return;
     }
+    setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, ...patch } : m)));
+    if (path) supabase.storage.from("chat-images").remove([path]).then(() => {});
+    showToast("Deleted for everyone");
   }
 
   function deleteAllMessages() {
     setMenuOpen(false);
     const ok = window.confirm(
-      "Clear all messages? This only hides them on your side — the other person still sees them."
+      "Clear this chat? It only hides the messages on your side — the other person still sees them."
     );
     if (!ok) return;
-    const allIds = messages.map((m) => m.id);
     const next = new Set(hidden);
-    allIds.forEach((id) => next.add(id));
+    messages.forEach((m) => next.add(m.id));
     setHidden(next);
     saveHidden(me, next);
-    showToast("Cleared for you");
+    showToast("Chat cleared for you");
   }
 
-  const visibleMessages = messages.filter((m) => !hidden.has(m.id));
+  // ---- profile photo ----
+  async function saveAvatar(file) {
+    setSavingAvatar(true);
+    try {
+      const { file: webp } = await compressToWebp(file, { maxDim: 512, maxBytes: 60 * 1024 });
+      const path = `avatars/${me}.webp`;
+      const { error: uploadError } = await supabase.storage
+        .from("chat-images")
+        .upload(path, webp, { contentType: "image/webp", upsert: true, cacheControl: "60" });
+      if (uploadError) throw uploadError;
+      const { data: pub } = supabase.storage.from("chat-images").getPublicUrl(path);
+      const url = `${pub.publicUrl}?v=${Date.now()}`;
+      const { error } = await supabase
+        .from("profiles")
+        .upsert({ username: me, avatar_url: url, updated_at: new Date().toISOString() }, { onConflict: "username" });
+      if (error) throw error;
+      setProfiles((prev) => ({ ...prev, [me]: url }));
+      showToast("Photo updated");
+    } catch (err) {
+      console.error(err);
+      showToast("Couldn't update photo");
+    } finally {
+      setSavingAvatar(false);
+    }
+  }
+
+  const visible = messages.filter((m) => !hidden.has(m.id));
+  const avatar = profiles[other];
 
   return (
     <div className="screen chat-screen">
-      {selecting ? (
-        <header className="chat-header selection-header">
-          <button className="icon-btn" onClick={exitSelection} aria-label="Cancel">
-            ✕
-          </button>
-          <span className="selection-count">{selectedIds.size}</span>
-          <div className="selection-actions">
-            <button className="icon-btn" onClick={copySelected} aria-label="Copy">
-              Copy
-            </button>
-            <button className="icon-btn" onClick={deleteForMe} aria-label="Delete for me">
-              Delete for me
-            </button>
-            {allSelectedMine && (
-              <button className="icon-btn danger" onClick={deleteForEveryone} aria-label="Unsend">
-                Unsend
-              </button>
-            )}
+      <header className="chat-header">
+        <div className="header-identity">
+          <div className="avatar">
+            {avatar ? <img src={avatar} alt="" /> : other.charAt(0).toUpperCase()}
           </div>
-        </header>
-      ) : (
-        <header className="chat-header">
-          <div className="header-identity">
-            <div className="avatar">{other.charAt(0).toUpperCase()}</div>
-            <div>
-              <h2>{other}</h2>
-              <div className="flight-status">
-                {otherTyping ? (
-                  <span className="typing-dots" aria-label="typing">
-                    <span />
-                    <span />
-                    <span />
-                  </span>
-                ) : otherOnline ? (
-                  <span className="status online">
-                    <span className="online-dot" /> Online now
-                  </span>
-                ) : (
-                  <span className="status offline">{formatLastSeen(otherLastSeen) || "Offline"}</span>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className="header-actions">
-            <div className="menu-wrap">
-              <button className="icon-btn kebab" onClick={() => setMeetPickerOpen((v) => !v)} aria-label="Let's meet">
-                <IconClock />
-              </button>
-              {meetPickerOpen && (
-                <>
-                  <div className="menu-overlay" onClick={() => setMeetPickerOpen(false)} />
-                  <div className="dropdown-menu meet-menu">
-                    {MEET_PRESETS.map((min) => (
-                      <button key={min} className="dropdown-item" onClick={() => pickMeet(min)}>
-                        In {min >= 60 ? `${min / 60}h` : `${min} min`}
-                      </button>
-                    ))}
-                    <form className="custom-meet-form" onSubmit={submitCustomMeet}>
-                      <input
-                        type="number"
-                        min="1"
-                        placeholder="Custom minutes"
-                        value={customMinutes}
-                        onChange={(e) => setCustomMinutes(e.target.value)}
-                      />
-                      <button type="submit">Set</button>
-                    </form>
-                  </div>
-                </>
-              )}
-            </div>
-            <div className="menu-wrap">
-              <button className="icon-btn kebab" onClick={() => setMenuOpen((v) => !v)} aria-label="More options">
-                ⋮
-              </button>
-              {menuOpen && (
-                <>
-                  <div className="menu-overlay" onClick={() => setMenuOpen(false)} />
-                  <div className="dropdown-menu">
-                    <button className="dropdown-item danger" onClick={deleteAllMessages}>
-                      Clear chat (just for you)
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-            <button className="logout-btn" onClick={onLogout}>
-              Log out
-            </button>
-          </div>
-        </header>
-      )}
-
-      <div className="messages">
-        {visibleMessages.map((m) => {
-          const mine = m.sender === me;
-          const isSelected = selectedIds.has(m.id);
-          const isSwiping = swipeId === m.id;
-          const offset = isSwiping ? swipeX : 0;
-          return (
-            <div
-              key={m.id}
-              id={`msg-${m.id}`}
-              className={`bubble-row ${mine ? "mine" : "theirs"} ${isSelected ? "selected" : ""}`}
-              onPointerDown={(e) => onBubblePointerDown(e, m.id)}
-              onPointerMove={(e) => onBubblePointerMove(e, m.id)}
-              onPointerUp={() => onBubblePointerUp(m.id, m)}
-              onPointerCancel={onBubblePointerCancel}
-              onContextMenu={(e) => e.preventDefault()}
-              onClick={() => tapMessage(m.id)}
-            >
-              {selecting && (
-                <span className={`select-check ${isSelected ? "checked" : ""}`}>{isSelected ? "✓" : ""}</span>
-              )}
-              {isSwiping && (
-                <span
-                  className="reply-hint"
-                  style={{ opacity: Math.min(1, Math.abs(offset) / SWIPE_TRIGGER_PX) }}
-                >
-                  ↩
+          <div className="header-text">
+            <h2>{other}</h2>
+            <div className="flight-status">
+              {otherTyping ? (
+                <span className="typing-dots" aria-label="typing">
+                  <span />
+                  <span />
+                  <span />
                 </span>
+              ) : otherOnline ? (
+                <span className="status online">online</span>
+              ) : (
+                <span className="status offline">{formatLastSeen(otherLastSeen) || "offline"}</span>
               )}
-              <div
-                className={mine ? "bubble mine" : "bubble theirs"}
-                style={{ transform: `translateX(${offset}px)` }}
-              >
-                {m.reply_content && (
-                  <div
-                    className="quote-block"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      scrollToMessage(m.reply_to_id);
+            </div>
+          </div>
+        </div>
+        <div className="header-actions">
+          <div className="menu-wrap">
+            <button className="icon-btn" onClick={() => setMeetPickerOpen((v) => !v)} aria-label="Let's meet">
+              <IconClock size={19} />
+            </button>
+            {meetPickerOpen && (
+              <>
+                <div className="menu-overlay" onClick={() => setMeetPickerOpen(false)} />
+                <div className="dropdown-menu meet-menu">
+                  {MEET_PRESETS.map((min) => (
+                    <button key={min} className="dropdown-item" onClick={() => pickMeet(min)}>
+                      In {min >= 60 ? `${min / 60}h` : `${min} min`}
+                    </button>
+                  ))}
+                  <form
+                    className="custom-meet-form"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      pickMeet(parseInt(customMinutes, 10));
                     }}
                   >
-                    <span className="quote-sender">{m.reply_sender}</span>
-                    <span className="quote-text">{m.reply_content}</span>
-                  </div>
-                )}
-                {m.image_url ? (
-                  <img
-                    src={m.image_url}
-                    alt=""
-                    className="bubble-image"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setFullscreenImage(m.image_url);
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="Minutes"
+                      value={customMinutes}
+                      onChange={(e) => setCustomMinutes(e.target.value)}
+                    />
+                    <button type="submit">Set</button>
+                  </form>
+                </div>
+              </>
+            )}
+          </div>
+          <div className="menu-wrap">
+            <button className="icon-btn" onClick={() => setMenuOpen((v) => !v)} aria-label="More options">
+              ⋮
+            </button>
+            {menuOpen && (
+              <>
+                <div className="menu-overlay" onClick={() => setMenuOpen(false)} />
+                <div className="dropdown-menu">
+                  <button
+                    className="dropdown-item plain"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setProfileOpen(true);
                     }}
-                  />
-                ) : (
-                  <span className="bubble-text">{m.content}</span>
-                )}
-                {m.meet_at && <MeetCountdown target={m.meet_at} />}
-                <span className="bubble-time">{formatTime(m.created_at)}</span>
-              </div>
-            </div>
+                  >
+                    Profile photo
+                  </button>
+                  <button className="dropdown-item plain" onClick={deleteAllMessages}>
+                    Clear chat
+                  </button>
+                  <button className="dropdown-item" onClick={onLogout}>
+                    Log out
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <div className="messages">
+        {visible.map((m, i) => {
+          const prev = visible[i - 1];
+          const showDay = !prev || dayLabel(prev.created_at) !== dayLabel(m.created_at);
+          return (
+            <React.Fragment key={m.id}>
+              {showDay && <div className="day-chip">{dayLabel(m.created_at)}</div>}
+              <MessageBubble
+                message={m}
+                mine={m.sender === me}
+                offset={swipe.id === m.id ? swipe.x : 0}
+                consumed={consumed.has(m.id)}
+                onOpenImage={(url) => setLightbox({ url, limited: false })}
+                onOpenLimited={openLimited}
+                onQuoteClick={scrollToMessage}
+                gesture={{
+                  onPointerDown: (e) => onPointerDown(e, m),
+                  onPointerMove: (e) => onPointerMove(e, m),
+                  onPointerUp: () => onPointerUp(m),
+                  onPointerCancel,
+                }}
+              />
+            </React.Fragment>
           );
         })}
-        {pendingImage && (
-          <div className="bubble-row mine">
-            <div className="bubble mine pending-bubble">
-              <img src={pendingImage} alt="" className="bubble-image" />
-              <span className="pending-overlay">
-                <IconSpinner />
-              </span>
-            </div>
-          </div>
-        )}
         <div ref={bottomRef} />
       </div>
 
       {toast && <div className="toast">{toast}</div>}
 
-      {fullscreenImage && (
-        <div className="image-lightbox" onClick={() => setFullscreenImage(null)}>
-          <img src={fullscreenImage} alt="" />
-        </div>
+      <Composer
+        text={text}
+        onChange={handleTextChange}
+        onSend={sendMessage}
+        onPickImage={handleImagePick}
+        onOpenStickers={() => setStickersOpen(true)}
+        uploading={sendingPhoto}
+        inputRef={inputRef}
+        replyTo={replyTo}
+        onCancelReply={() => setReplyTo(null)}
+      />
+
+      {actionFor && (
+        <ActionSheet
+          message={actionFor}
+          mine={actionFor.sender === me}
+          onReply={() => startReply(actionFor)}
+          onCopy={() => copyMessage(actionFor)}
+          onDeleteMe={() => deleteForMe(actionFor)}
+          onDeleteEveryone={() => deleteForEveryone(actionFor)}
+          onReact={(emoji) => reactTo(actionFor, emoji)}
+          onSaveSticker={() => saveSticker(actionFor)}
+          onClose={() => setActionFor(null)}
+        />
       )}
 
-      {replyTo && (
-        <div className="reply-preview">
-          <div className="reply-preview-text">
-            <span className="quote-sender">{replyTo.sender}</span>
-            <span className="quote-text">{replyTo.content}</span>
-          </div>
-          <button className="reply-cancel" onClick={() => setReplyTo(null)} aria-label="Cancel reply">
-            ✕
-          </button>
-        </div>
+      {stickersOpen && (
+        <StickerPicker
+          me={me}
+          onSendSticker={sendSticker}
+          onSendGif={sendGif}
+          onClose={() => setStickersOpen(false)}
+        />
       )}
 
-      <form className="composer" onSubmit={sendMessage}>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={handleImagePick}
+      {photo && (
+        <PhotoPreview
+          photo={photo}
+          sending={sendingPhoto}
+          onChangeLimit={(limit) => setPhoto((p) => ({ ...p, limit }))}
+          onSend={sendPhoto}
+          onCancel={() => {
+            URL.revokeObjectURL(photo.url);
+            setPhoto(null);
+          }}
         />
-        <button
-          type="button"
-          className="attach-btn"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={uploading}
-          aria-label="Send photo"
-        >
-          {uploading ? <IconSpinner /> : <IconCamera />}
-        </button>
-        <input
-          ref={inputRef}
-          type="text"
-          placeholder="Message"
-          value={text}
-          onChange={handleTextChange}
+      )}
+
+      {lightbox && (
+        <Lightbox
+          src={lightbox.url}
+          limited={lightbox.limited}
+          remaining={lightbox.remaining}
+          onClose={closeLightbox}
         />
-        <button type="submit" aria-label="Send">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M3 11.5L21 3l-7.5 18-2.8-7.2L3 11.5z"
-              stroke="white"
-              strokeWidth="1.6"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
-      </form>
+      )}
+
+      {profileOpen && (
+        <ProfileSheet
+          me={me}
+          other={other}
+          profiles={profiles}
+          onPick={saveAvatar}
+          onClose={() => setProfileOpen(false)}
+          uploading={savingAvatar}
+        />
+      )}
     </div>
   );
 }

@@ -2,3 +2,10 @@ node_modules
 dist
 .env
 android
+
+# local screenshot harness (not shipped)
+demo/
+demo.html
+vite.demo.config.js
+shot.mjs
+measure.mjs
