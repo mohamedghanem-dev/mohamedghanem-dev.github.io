@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabaseClient.js";
 import { subscribePush } from "./push.js";
 import { playSend, playReceive } from "./sounds.js";
@@ -7,7 +7,8 @@ import Composer from "./Composer.jsx";
 import MessageBubble, { dayLabel } from "./MessageBubble.jsx";
 import { ActionSheet, Lightbox, PhotoPreview, ProfileSheet } from "./ui.jsx";
 import StickerPicker from "./StickerPicker.jsx";
-import { IconClock } from "./icons.jsx";
+import { IconBackArrow, IconVideo } from "./icons.jsx";
+import { detectLang, makeT, setLang } from "./i18n.js";
 
 const HIDDEN_KEY_PREFIX = "plane_hidden_";
 const LONG_PRESS_MS = 420;
@@ -29,14 +30,11 @@ function saveHidden(me, set) {
   localStorage.setItem(HIDDEN_KEY_PREFIX + me, JSON.stringify([...set]));
 }
 
-function formatLastSeen(iso) {
+function formatLastSeen(iso, t) {
   if (!iso) return null;
   const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (min < 1) return "last seen just now";
-  if (min < 60) return `last seen ${min}m ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `last seen ${hr}h ago`;
-  return `last seen ${Math.floor(hr / 24)}d ago`;
+  const tail = min < 1 ? t("justNow") : min < 60 ? t("minAgo", { n: min }) : Math.floor(min / 60) < 24 ? t("hourAgo", { n: Math.floor(min / 60) }) : t("dayAgo", { n: Math.floor(min / 24) });
+  return `${t("lastSeen")} ${tail}`;
 }
 
 function storagePathFromUrl(url) {
@@ -46,6 +44,12 @@ function storagePathFromUrl(url) {
 }
 
 export default function Chat({ me, other, onLogout }) {
+  const [lang] = useState(() => detectLang());
+  const t = useMemo(() => makeT(lang), [lang]);
+  useEffect(() => {
+    setLang(lang);
+  }, [lang]);
+
   const [messages, setMessages] = useState([]);
   const [profiles, setProfiles] = useState({});
   const [text, setText] = useState("");
@@ -256,7 +260,7 @@ export default function Chat({ me, other, onLogout }) {
     const { error } = await supabase.from("messages").insert(payload);
     if (error) {
       console.error(error);
-      showToast("Couldn't send");
+      showToast(t("cantSend"));
     }
   }
 
@@ -268,7 +272,7 @@ export default function Chat({ me, other, onLogout }) {
       .insert({ sender: me, content: "", sticker_url: url, ...replyPayload(replyTo) });
     if (error) {
       console.error(error);
-      showToast("Couldn't send sticker");
+      showToast(t("cantSend"));
     } else {
       setReplyTo(null);
     }
@@ -282,7 +286,7 @@ export default function Chat({ me, other, onLogout }) {
       .insert({ sender: me, content: "", image_url: url, ...replyPayload(replyTo) });
     if (error) {
       console.error(error);
-      showToast("Couldn't send GIF");
+      showToast(t("cantSend"));
     } else {
       setReplyTo(null);
     }
@@ -291,7 +295,7 @@ export default function Chat({ me, other, onLogout }) {
   async function saveSticker(message) {
     setActionFor(null);
     const { error } = await supabase.from("stickers").insert({ owner: me, url: message.sticker_url });
-    showToast(error ? "Couldn't save sticker" : "Saved to my stickers");
+    showToast(error ? t("cantSticker") : t("stickerSaved"));
   }
 
   async function pickMeet(minutes) {
@@ -313,7 +317,7 @@ export default function Chat({ me, other, onLogout }) {
       setPhoto({ file: webp, bytes, url: URL.createObjectURL(webp), limit: null });
     } catch (err) {
       console.error(err);
-      showToast("Couldn't read that image");
+      showToast(t("cantReadImage"));
     }
   }
 
@@ -342,7 +346,7 @@ export default function Chat({ me, other, onLogout }) {
       playSend();
     } catch (err) {
       console.error(err);
-      showToast("Couldn't send photo");
+      showToast(t("cantSendPhoto"));
     } finally {
       setSendingPhoto(false);
     }
@@ -357,12 +361,12 @@ export default function Chat({ me, other, onLogout }) {
     const row = Array.isArray(data) ? data[0] : data;
     if (error) {
       console.error(error);
-      showToast("Couldn't open photo");
+      showToast(t("cantOpen"));
       return;
     }
     if (!row?.allowed) {
       setConsumed((prev) => new Set(prev).add(message.id));
-      showToast("This photo can't be opened again");
+      showToast(t("cantAgain"));
       return;
     }
     setLightbox({ url: row.image_url, limited: true, remaining: row.remaining ?? 0, id: message.id });
@@ -445,7 +449,7 @@ export default function Chat({ me, other, onLogout }) {
     if (!id) return;
     const el = document.getElementById(`msg-${id}`);
     if (!el) {
-      showToast("Original message not loaded");
+      showToast(t("cantOpen"));
       return;
     }
     el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -463,7 +467,7 @@ export default function Chat({ me, other, onLogout }) {
     const { error } = await supabase.from("messages").update({ reactions: next }).eq("id", message.id);
     if (error) {
       console.error(error);
-      showToast("Couldn't react");
+      showToast(t("cantReact"));
     }
   }
 
@@ -477,7 +481,7 @@ export default function Chat({ me, other, onLogout }) {
     setHidden(next);
     saveHidden(me, next);
     setActionFor(null);
-    showToast("Deleted for you");
+    showToast(t("deletedForYou"));
   }
 
   async function deleteForEveryone(message) {
@@ -495,12 +499,12 @@ export default function Chat({ me, other, onLogout }) {
     const { error } = await supabase.from("messages").update(patch).eq("id", message.id);
     if (error) {
       console.error(error);
-      showToast("Couldn't delete");
+      showToast(t("cantDelete"));
       return;
     }
     setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, ...patch } : m)));
     if (path) supabase.storage.from("chat-images").remove([path]).then(() => {});
-    showToast("Deleted for everyone");
+    showToast(t("deletedForAll"));
   }
 
   function deleteAllMessages() {
@@ -513,7 +517,7 @@ export default function Chat({ me, other, onLogout }) {
     messages.forEach((m) => next.add(m.id));
     setHidden(next);
     saveHidden(me, next);
-    showToast("Chat cleared for you");
+    showToast(t("clearedForYou"));
   }
 
   // ---- profile photo ----
@@ -533,10 +537,10 @@ export default function Chat({ me, other, onLogout }) {
         .upsert({ username: me, avatar_url: url, updated_at: new Date().toISOString() }, { onConflict: "username" });
       if (error) throw error;
       setProfiles((prev) => ({ ...prev, [me]: url }));
-      showToast("Photo updated");
+      showToast(t("photoUpdated"));
     } catch (err) {
       console.error(err);
-      showToast("Couldn't update photo");
+      showToast(t("cantAvatar"));
     } finally {
       setSavingAvatar(false);
     }
@@ -548,6 +552,9 @@ export default function Chat({ me, other, onLogout }) {
   return (
     <div className="screen chat-screen">
       <header className="chat-header">
+        <button className="icon-btn back-btn" onClick={() => { setMenuOpen(false); setMeetPickerOpen(false); }} aria-label="Back">
+          <IconBackArrow />
+        </button>
         <div className="header-identity">
           <div className="avatar">
             {avatar ? <img src={avatar} alt="" /> : other.charAt(0).toUpperCase()}
@@ -562,17 +569,17 @@ export default function Chat({ me, other, onLogout }) {
                   <span />
                 </span>
               ) : otherOnline ? (
-                <span className="status online">online</span>
+                <span className="status online">{t("online")}</span>
               ) : (
-                <span className="status offline">{formatLastSeen(otherLastSeen) || "offline"}</span>
+                <span className="status offline">{formatLastSeen(otherLastSeen, t) || t("offline")}</span>
               )}
             </div>
           </div>
         </div>
         <div className="header-actions">
           <div className="menu-wrap">
-            <button className="icon-btn" onClick={() => setMeetPickerOpen((v) => !v)} aria-label="Let's meet">
-              <IconClock size={19} />
+            <button className="icon-btn" onClick={() => setMeetPickerOpen((v) => !v)} aria-label={t("meet")}>
+              <IconVideo />
             </button>
             {meetPickerOpen && (
               <>
@@ -580,7 +587,7 @@ export default function Chat({ me, other, onLogout }) {
                 <div className="dropdown-menu meet-menu">
                   {MEET_PRESETS.map((min) => (
                     <button key={min} className="dropdown-item" onClick={() => pickMeet(min)}>
-                      In {min >= 60 ? `${min / 60}h` : `${min} min`}
+                      {min >= 60 ? `${min / 60}${lang === "ar" ? " ساعة" : "h"}` : `${min} ${t("minutes")}`}
                     </button>
                   ))}
                   <form
@@ -593,18 +600,18 @@ export default function Chat({ me, other, onLogout }) {
                     <input
                       type="number"
                       min="1"
-                      placeholder="Minutes"
+                      placeholder={t("minutes")}
                       value={customMinutes}
                       onChange={(e) => setCustomMinutes(e.target.value)}
                     />
-                    <button type="submit">Set</button>
+                    <button type="submit">{t("set")}</button>
                   </form>
                 </div>
               </>
             )}
           </div>
           <div className="menu-wrap">
-            <button className="icon-btn" onClick={() => setMenuOpen((v) => !v)} aria-label="More options">
+            <button className="icon-btn" onClick={() => setMenuOpen((v) => !v)} aria-label="More">
               ⋮
             </button>
             {menuOpen && (
@@ -618,13 +625,13 @@ export default function Chat({ me, other, onLogout }) {
                       setProfileOpen(true);
                     }}
                   >
-                    Profile photo
+                    {t("profile")}
                   </button>
                   <button className="dropdown-item plain" onClick={deleteAllMessages}>
-                    Clear chat
+                    {t("clearChat")}
                   </button>
                   <button className="dropdown-item" onClick={onLogout}>
-                    Log out
+                    {t("logout")}
                   </button>
                 </div>
               </>
@@ -636,15 +643,17 @@ export default function Chat({ me, other, onLogout }) {
       <div className="messages">
         {visible.map((m, i) => {
           const prev = visible[i - 1];
-          const showDay = !prev || dayLabel(prev.created_at) !== dayLabel(m.created_at);
+          const showDay = !prev || dayLabel(prev.created_at, t) !== dayLabel(m.created_at, t);
           return (
             <React.Fragment key={m.id}>
-              {showDay && <div className="day-chip">{dayLabel(m.created_at)}</div>}
+              {showDay && <div className="day-chip">{dayLabel(m.created_at, t)}</div>}
               <MessageBubble
                 message={m}
                 mine={m.sender === me}
                 offset={swipe.id === m.id ? swipe.x : 0}
                 consumed={consumed.has(m.id)}
+                lang={lang}
+                t={t}
                 onOpenImage={(url) => setLightbox({ url, limited: false })}
                 onOpenLimited={openLimited}
                 onQuoteClick={scrollToMessage}
@@ -673,6 +682,7 @@ export default function Chat({ me, other, onLogout }) {
         inputRef={inputRef}
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
+        t={t}
       />
 
       {actionFor && (
@@ -685,6 +695,7 @@ export default function Chat({ me, other, onLogout }) {
           onDeleteEveryone={() => deleteForEveryone(actionFor)}
           onReact={(emoji) => reactTo(actionFor, emoji)}
           onSaveSticker={() => saveSticker(actionFor)}
+          t={t}
           onClose={() => setActionFor(null)}
         />
       )}
@@ -695,6 +706,7 @@ export default function Chat({ me, other, onLogout }) {
           onSendSticker={sendSticker}
           onSendGif={sendGif}
           onClose={() => setStickersOpen(false)}
+          t={t}
         />
       )}
 
@@ -703,6 +715,7 @@ export default function Chat({ me, other, onLogout }) {
           photo={photo}
           sending={sendingPhoto}
           onChangeLimit={(limit) => setPhoto((p) => ({ ...p, limit }))}
+          t={t}
           onSend={sendPhoto}
           onCancel={() => {
             URL.revokeObjectURL(photo.url);
@@ -716,6 +729,7 @@ export default function Chat({ me, other, onLogout }) {
           src={lightbox.url}
           limited={lightbox.limited}
           remaining={lightbox.remaining}
+          t={t}
           onClose={closeLightbox}
         />
       )}
@@ -728,6 +742,7 @@ export default function Chat({ me, other, onLogout }) {
           onPick={saveAvatar}
           onClose={() => setProfileOpen(false)}
           uploading={savingAvatar}
+          t={t}
         />
       )}
     </div>

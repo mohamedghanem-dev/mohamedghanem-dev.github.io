@@ -1,9 +1,9 @@
 import React, { useEffect, useRef } from "react";
-import { IconCamera, IconEmoji, IconSend, IconSpinner } from "./icons.jsx";
+import { IconAttach, IconEmoji, IconSend, IconSpinner } from "./icons.jsx";
 
 const MAX_HEIGHT = 132; // ~5 lines, then the textarea scrolls inside itself
 
-export default function Composer({ text, onChange, onSend, onPickImage, onOpenStickers, uploading, inputRef, replyTo, onCancelReply }) {
+export default function Composer({ text, onChange, onSend, onPickImage, onOpenStickers, uploading, inputRef, replyTo, onCancelReply, t }) {
   const localRef = useRef(null);
   const taRef = inputRef || localRef;
   const fileRef = useRef(null);
@@ -21,7 +21,7 @@ export default function Composer({ text, onChange, onSend, onPickImage, onOpenSt
 
   function onKeyDown(e) {
     if (e.key !== "Enter" || e.shiftKey) return;
-    if (coarse) return; // phone keyboards send a newline, like WhatsApp
+    if (coarse) return;
     e.preventDefault();
     onSend();
   }
@@ -57,32 +57,30 @@ export default function Composer({ text, onChange, onSend, onPickImage, onOpenSt
             if (f) onPickImage(f);
           }}
         />
-        <button
-          type="button"
-          className="attach-btn"
-          onClick={() => fileRef.current?.click()}
-          disabled={uploading}
-          aria-label="Send photo"
-        >
-          {uploading ? <IconSpinner size={20} /> : <IconCamera />}
-        </button>
-
-        <button type="button" className="sticker-btn" onClick={onOpenStickers} aria-label="Stickers and GIFs">
-          <IconEmoji />
-        </button>
-
         <div className="input-pill">
+          <button
+            type="button"
+            className="pill-btn"
+            onClick={() => fileRef.current?.click()}
+            disabled={uploading}
+            aria-label={t("sendPhoto")}
+          >
+            {uploading ? <IconSpinner size={20} /> : <IconAttach />}
+          </button>
           <textarea
             ref={taRef}
             rows={1}
-            placeholder="Message"
+            placeholder={t("message")}
             value={text}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}
           />
+          <button type="button" className="pill-btn" onClick={onOpenStickers} aria-label={t("stickers")}>
+            <IconEmoji />
+          </button>
         </div>
 
-        <button type="submit" className="send-btn" aria-label="Send">
+        <button type="submit" className="send-btn" aria-label={t("send")}>
           <IconSend />
         </button>
       </form>

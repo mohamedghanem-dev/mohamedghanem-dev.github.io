@@ -94,3 +94,35 @@ export function Ticks({ read = true }) {
     </svg>
   );
 }
+
+export function IconAttach({ size = 22 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <path
+        d="M15.5 7.5l-6.8 6.8a3 3 0 0 0 4.2 4.2l7-7a5 5 0 0 0-7.1-7.1L5.6 11.6a6.6 6.6 0 0 0 9.3 9.3l5.6-5.6"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function IconVideo({ size = 21 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <rect x="2.6" y="6.2" width="12.6" height="11.6" rx="2.6" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M15.2 12l5.4-3.4c.5-.3 1 .04 1 .6v5.6c0 .56-.5.9-1 .6L15.2 12z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconBackArrow({ size = 22 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className="back-arrow">
+      <path d="M19 12H5.5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+      <path d="M11 5.5L4.6 12 11 18.5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

@@ -9,7 +9,7 @@ import { IconSpinner } from "./icons.jsx";
 const GIPHY_KEY = import.meta.env.VITE_GIPHY_KEY || "H3wTjhQ2WcDkGpyi2syImySxdfOcRtPA";
 const GIPHY = "https://api.giphy.com/v1/gifs";
 
-export default function StickerPicker({ me, onSendSticker, onSendGif, onClose }) {
+export default function StickerPicker({ me, onSendSticker, onSendGif, onClose, t }) {
   const [tab, setTab] = useState("stickers");
   const [stickers, setStickers] = useState([]);
   const [query, setQuery] = useState("");
@@ -52,7 +52,7 @@ export default function StickerPicker({ me, onSendSticker, onSendGif, onClose })
         );
       })
       .catch(() => {
-        if (!cancelled) setNote("GIF search is unreachable right now");
+        if (!cancelled) setNote(t("noGifs"));
       })
       .finally(() => {
         if (!cancelled) setLoadingGifs(false);
@@ -80,17 +80,17 @@ export default function StickerPicker({ me, onSendSticker, onSendGif, onClose })
         .single();
       if (error) throw error;
       setStickers((prev) => [data, ...prev]);
-      setNote("Sticker added to your set");
+      setNote(t("stickerAdded"));
     } catch (err) {
       console.error(err);
-      setNote("Couldn't make that sticker");
+      setNote(t("cantStickerMake"));
     } finally {
       setSaving(false);
     }
   }
 
   async function removeSticker(sticker) {
-    const ok = window.confirm("Remove this sticker from your set?");
+    const ok = window.confirm(t("removeSticker"));
     if (!ok) return;
     setStickers((prev) => prev.filter((s) => s.id !== sticker.id));
     await supabase.from("stickers").delete().eq("id", sticker.id);
@@ -101,10 +101,10 @@ export default function StickerPicker({ me, onSendSticker, onSendGif, onClose })
       <div className="sheet sticker-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sticker-tabs">
           <button className={`sticker-tab ${tab === "stickers" ? "active" : ""}`} onClick={() => setTab("stickers")}>
-            Stickers
+            {t("stickers")}
           </button>
           <button className={`sticker-tab ${tab === "gifs" ? "active" : ""}`} onClick={() => setTab("gifs")}>
-            GIFs
+            {t("gifs")}
           </button>
           <button className="sticker-close" onClick={onClose} aria-label="Close">
             ✕
@@ -120,7 +120,7 @@ export default function StickerPicker({ me, onSendSticker, onSendGif, onClose })
                 aria-label="Create a sticker"
               >
                 {saving ? <IconSpinner size={18} /> : <span className="plus">+</span>}
-                <span className="add-label">New</span>
+                <span className="add-label">{t("newSticker")}</span>
               </button>
               {stickers.map((s) => (
                 <button
@@ -139,8 +139,7 @@ export default function StickerPicker({ me, onSendSticker, onSendGif, onClose })
             </div>
             {stickers.length === 0 && !saving && (
               <p className="sticker-hint">
-                No stickers yet. Tap <strong>New</strong> to turn a photo into a sticker, or hold any sticker in the chat
-                and save it.
+                {t("noStickers")}
               </p>
             )}
             {note && <p className="sticker-note">{note}</p>}
@@ -150,14 +149,14 @@ export default function StickerPicker({ me, onSendSticker, onSendGif, onClose })
             <div className="gif-search">
               <input
                 type="search"
-                placeholder="Search GIFs"
+                placeholder={t("searchGifs")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
             {!GIPHY_KEY ? (
               <div className="gif-empty">
-                <strong>GIF search needs a Giphy key.</strong>
+                <strong>{t("gifNeedsKey")}</strong>
                 <span>Add it once and this tab fills with real results.</span>
               </div>
             ) : loadingGifs ? (
@@ -171,7 +170,7 @@ export default function StickerPicker({ me, onSendSticker, onSendGif, onClose })
                     <img src={g.thumb} alt="" loading="lazy" />
                   </button>
                 ))}
-                {gifs.length === 0 && !loadingGifs && <div className="gif-empty">No GIFs for that search.</div>}
+                {gifs.length === 0 && !loadingGifs && <div className="gif-empty">{t("noGifs")}</div>}
               </div>
             )}
           </>
