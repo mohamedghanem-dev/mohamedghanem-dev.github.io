@@ -2323,3 +2323,12 @@ button.header-identity {
   margin: 0;
   margin-inline-start: 2px;
 }
+
+.sel-save {
+  font-size: 20px;
+  color: #1a73e8;
+  border-inline-start: 1px solid #e6edf6;
+  border-radius: 0;
+  margin-inline-start: 2px;
+  padding-inline-start: 9px;
+}

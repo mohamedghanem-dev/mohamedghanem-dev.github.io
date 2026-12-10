@@ -335,10 +335,13 @@ export default function Chat({ me, other, onLogout }) {
     setEditing({ src: URL.createObjectURL(file), name: file.name });
   }
 
-  async function sendEdited({ file, caption, limit }) {
+  async function sendEdited({ file, caption, limit, hd }) {
     setSendingPhoto(true);
     try {
-      const { file: webp } = await compressToWebp(file);
+      const { file: webp } = await compressToWebp(
+        file,
+        hd ? { maxDim: 2000, maxBytes: 220 * 1024, minQuality: 0.55 } : {}
+      );
       const path = `${me}/${Date.now()}.webp`;
       const { error: uploadError } = await supabase.storage
         .from("chat-images")
@@ -366,7 +369,19 @@ export default function Chat({ me, other, onLogout }) {
     }
   }
 
+  function openImage(url) {
+    if (suppressTapRef.current) {
+      suppressTapRef.current = false;
+      return;
+    }
+    setLightbox({ url, limited: false });
+  }
+
   async function openLimited(message) {
+    if (suppressTapRef.current) {
+      suppressTapRef.current = false;
+      return;
+    }
     if (message.sender === me) {
       setLightbox({ url: message.image_url, limited: false, remaining: 0 });
       return;
@@ -745,6 +760,19 @@ export default function Chat({ me, other, onLogout }) {
               {emoji}
             </button>
           ))}
+          {selected.sticker_url && (
+            <button
+              className="sel-react sel-save"
+              onClick={() => {
+                const m = selected;
+                setSelected(null);
+                saveSticker(m);
+              }}
+              title={t("saveSticker")}
+            >
+              ＋
+            </button>
+          )}
         </div>
       )}
 
@@ -763,7 +791,7 @@ export default function Chat({ me, other, onLogout }) {
                 consumed={consumed.has(m.id)}
                 lang={lang}
                 t={t}
-                onOpenImage={(url) => setLightbox({ url, limited: false })}
+                onOpenImage={openImage}
                 onOpenLimited={openLimited}
                 onQuoteClick={scrollToMessage}
                 gesture={{
@@ -806,7 +834,7 @@ export default function Chat({ me, other, onLogout }) {
           lang={lang}
           t={t}
           onChangeMyPhoto={() => setProfileOpen(true)}
-          onOpenImage={(url) => setLightbox({ url, limited: false })}
+          onOpenImage={openImage}
           onOpenMessage={scrollToMessage}
           onSaveNote={saveNote}
           onClose={() => setContactOpen(false)}

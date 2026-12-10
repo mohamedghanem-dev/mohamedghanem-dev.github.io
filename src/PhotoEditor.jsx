@@ -230,7 +230,7 @@ export default function PhotoEditor({ src, onCancel, onDone, t }) {
       paint(out.getContext("2d"), outW, outH);
       const blob = await new Promise((resolve) => out.toBlob(resolve, "image/webp", 0.9));
       const file = new File([blob], "photo.webp", { type: "image/webp" });
-      await onDone({ file, caption: caption.trim(), limit });
+      await onDone({ file, caption: caption.trim(), limit, hd });
     } finally {
       setBusy(false);
     }
