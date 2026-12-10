@@ -366,7 +366,7 @@ export default function PhotoEditor({ src, onCancel, onDone, t }) {
       )}
 
       <div className="pe-limits">
-        {[{ k: "unlimited", l: "Unlimited", v: null }, { k: "once", l: "View once", v: 1 }, { k: "five", l: "5 views", v: 5 }, { k: "six", l: "6 views", v: 6 }].map((o) => (
+        {[{ k: "unlimited", l: t ? t("peNormal") : "Photo", v: null }, { k: "once", l: t ? t("peOnce") : "Once", v: 1 }, { k: "five", l: t ? t("peFive") : "5 times", v: 5 }].map((o) => (
           <button key={o.k} className={limit === o.v ? "active" : ""} onClick={() => setLimit(o.v)}>
             {o.l}
           </button>

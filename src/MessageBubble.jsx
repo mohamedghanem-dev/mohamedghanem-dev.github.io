@@ -57,51 +57,22 @@ export function dayLabel(iso, t) {
 }
 
 function LimitedPhoto({ message, mine, consumed, onOpen, t }) {
-  const limit = message.view_limit;
+  const limit = message.view_limit || 1;
   const opened = message.views || 0;
-  const done = consumed || opened >= limit;
-  const title = limit === 1 ? t("viewOnce") : t("photoViews", { n: limit });
-
-  if (mine) {
-    return (
-      <button className={`limited-card ${done ? "spent" : ""}`} onClick={done ? undefined : onOpen}>
-        <span className="limited-badge">{limit}</span>
-        <span className="limited-body">
-          <span className="limited-title">{title}</span>
-          <span className="limited-sub">{done ? t("openedAlready") : t("openedOf", { a: opened, b: limit })}</span>
-        </span>
-        <span className="limited-icon">
-          <IconEye size={20} />
-        </span>
-      </button>
-    );
-  }
-
-  if (done) {
-    return (
-      <div className="limited-card spent">
-        <span className="limited-badge">{limit}</span>
-        <span className="limited-body">
-          <span className="limited-title">{title}</span>
-          <span className="limited-sub">{t("openedAlready")}</span>
-        </span>
-        <span className="limited-icon">
-          <IconEye size={20} />
-        </span>
-      </div>
-    );
-  }
+  const remaining = Math.max(0, limit - opened);
+  const done = consumed || remaining <= 0;
+  const label = done ? t("openedPhoto") : t("photo");
 
   return (
-    <button className="limited-card" onClick={onOpen}>
-      <span className="limited-badge">{limit}</span>
-      <span className="limited-body">
-        <span className="limited-title">{title}</span>
-        <span className="limited-sub">{t("tapToOpen", { n: limit - opened })}</span>
-      </span>
-      <span className="limited-icon">
-        <IconLock size={20} />
-      </span>
+    <button
+      type="button"
+      className={`limited-inline ${done ? "spent" : ""} ${mine ? "mine" : "theirs"}`}
+      onClick={done ? undefined : onOpen}
+      disabled={done}
+      aria-label={done ? t("openedPhoto") : t("tapToOpen", { n: remaining })}
+    >
+      <span className="limited-count">{done ? 0 : remaining}</span>
+      <span className="limited-label">{label}</span>
     </button>
   );
 }
@@ -172,7 +143,7 @@ export default function MessageBubble({ selected, message, mine, offset, consume
             ) : (
               <span className="bubble-text">{m.content}</span>
             )}
-            {(m.image_url || m.sticker_url) && m.content && (
+            {(m.image_url || m.sticker_url) && !m.view_limit && m.content && (
               <span className="bubble-text bubble-caption">{m.content}</span>
             )}
             {m.meet_at && <MeetCountdown target={m.meet_at} t={t} />}
