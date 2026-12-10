@@ -62,16 +62,8 @@ export default function Chat({ me, other, onLogout }) {
   const [consumed, setConsumed] = useState(() => new Set());
   const [toast, setToast] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [starred, setStarred] = useState(() => loadSet(me, "starred"));
-  const [pinned, setPinned] = useState(() => loadSet(me, "pinned"));
   const [contactOpen, setContactOpen] = useState(false);
-  const [note, setNote] = useState(() => {
-    try {
-      return localStorage.getItem(`note:${me}:${other}`) || "";
-    } catch {
-      return "";
-    }
-  });
+  const [note, setNote] = useState("");
   const [starredOpen, setStarredOpen] = useState(false);
   const [forwardFor, setForwardFor] = useState(null);
   const [infoFor, setInfoFor] = useState(null);
@@ -575,36 +567,70 @@ export default function Chat({ me, other, onLogout }) {
     }
   }
 
-  function togglePin(message) {
-    const next = new Set(pinned);
-    const had = next.has(message.id);
-    if (had) next.delete(message.id);
-    else next.add(message.id);
-    setPinned(next);
-    saveSet(me, "pinned", next);
-    showToast(had ? t("unpin") : t("pinned"));
+  useEffect(() => {
+    let alive = true;
+    setNote("");
+    supabase
+      .from("contact_notes")
+      .select("note")
+      .eq("owner", me)
+      .eq("contact", other)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (alive && data) setNote(data.note || "");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [me, other]);
+
+  const starred = useMemo(
+    () => new Set(messages.filter((m) => (m.starred_by || []).includes(me)).map((m) => m.id)),
+    [messages, me]
+  );
+  const pinned = useMemo(
+    () => new Set(messages.filter((m) => (m.pinned_by || []).includes(me)).map((m) => m.id)),
+    [messages, me]
+  );
+
+  async function togglePin(message) {
+    const list = message.pinned_by || [];
+    const had = list.includes(me);
+    const next = had ? list.filter((who) => who !== me) : [...list, me];
+    setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, pinned_by: next } : m)));
     setSelected(null);
     setInfoFor(null);
-  }
-
-  function saveNote(value) {
-    setNote(value);
-    try {
-      localStorage.setItem(`note:${me}:${other}`, value);
-    } catch {
-      /* ignore */
+    showToast(had ? t("unpin") : t("pinned"));
+    const { error } = await supabase.from("messages").update({ pinned_by: next }).eq("id", message.id);
+    if (error) {
+      console.error(error);
+      showToast(t("cantSend"));
     }
   }
 
-  function toggleStar(message) {
-    const next = new Set(starred);
-    const had = next.has(message.id);
-    if (had) next.delete(message.id);
-    else next.add(message.id);
-    setStarred(next);
-    saveSet(me, "starred", next);
-    showToast(had ? t("unstarred") : t("starred"));
+  async function saveNote(value) {
+    setNote(value);
+    const { error } = await supabase
+      .from("contact_notes")
+      .upsert({ owner: me, contact: other, note: value, updated_at: new Date().toISOString() }, { onConflict: "owner,contact" });
+    if (error) {
+      console.error(error);
+      showToast(t("cantSend"));
+    }
+  }
+
+  async function toggleStar(message) {
+    const list = message.starred_by || [];
+    const had = list.includes(me);
+    const next = had ? list.filter((who) => who !== me) : [...list, me];
+    setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, starred_by: next } : m)));
     setSelected(null);
+    showToast(had ? t("unstarred") : t("starred"));
+    const { error } = await supabase.from("messages").update({ starred_by: next }).eq("id", message.id);
+    if (error) {
+      console.error(error);
+      showToast(t("cantSend"));
+    }
   }
 
   async function forwardTo(message) {
@@ -1002,22 +1028,6 @@ export default function Chat({ me, other, onLogout }) {
       )}
     </div>
   );
-}
-
-function loadSet(me, ns) {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(`${ns}:${me}`) || "[]"));
-  } catch {
-    return new Set();
-  }
-}
-
-function saveSet(me, ns, set) {
-  try {
-    localStorage.setItem(`${ns}:${me}`, JSON.stringify([...set]));
-  } catch {
-    /* ignore */
-  }
 }
 
 function SelectionBar({ message, starred, t, onBack, onCopy, onDelete, onStar, onForward, onInfo }) {

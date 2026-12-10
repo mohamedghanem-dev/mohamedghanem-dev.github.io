@@ -130,3 +130,33 @@ create policy "remove own stickers" on stickers for delete to authenticated
   using (owner = split_part(auth.jwt() ->> 'email', '@', 1));
 
 alter publication supabase_realtime add table stickers;
+
+-- ---------- stars and pins (per account, synced) ----------
+alter table messages add column if not exists starred_by text[] not null default '{}';
+alter table messages add column if not exists pinned_by text[] not null default '{}';
+
+-- ---------- per-contact notes ----------
+create table if not exists contact_notes (
+  owner text not null check (owner in ('lion', 'cat')),
+  contact text not null check (contact in ('lion', 'cat')),
+  note text not null default '',
+  updated_at timestamptz not null default now(),
+  primary key (owner, contact)
+);
+
+alter table contact_notes enable row level security;
+
+drop policy if exists "read own notes" on contact_notes;
+create policy "read own notes" on contact_notes for select to authenticated
+  using (owner = split_part(auth.jwt() ->> 'email', '@', 1));
+
+drop policy if exists "add own notes" on contact_notes;
+create policy "add own notes" on contact_notes for insert to authenticated
+  with check (owner = split_part(auth.jwt() ->> 'email', '@', 1));
+
+drop policy if exists "update own notes" on contact_notes;
+create policy "update own notes" on contact_notes for update to authenticated
+  using (owner = split_part(auth.jwt() ->> 'email', '@', 1))
+  with check (owner = split_part(auth.jwt() ->> 'email', '@', 1));
+
+alter publication supabase_realtime add table contact_notes;
