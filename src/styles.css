@@ -15,7 +15,9 @@
   --wa-line: #dbe6f2;
   --wa-danger: #d64545;
   --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", "EmojiOne Color", "Android Emoji", sans-serif;
-  --doodle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23a9c6e2' stroke-width='1.1' opacity='0.5'%3E%3Ccircle cx='28' cy='26' r='9'/%3E%3Cpath d='M60 14c8 4 12 10 10 18'/%3E%3Cpath d='M96 30h18v12H96z'/%3E%3Cpath d='M130 18l7 10-7 10'/%3E%3Ccircle cx='22' cy='84' r='6'/%3E%3Cpath d='M52 70c10 0 16 6 16 14s-6 12-14 12'/%3E%3Cpath d='M104 74l10 10-10 10'/%3E%3Cpath d='M132 96h16'/%3E%3Cpath d='M34 128c6-8 18-8 24 0'/%3E%3Ccircle cx='86' cy='126' r='8'/%3E%3Cpath d='M112 118h20v14h-20z'/%3E%3Cpath d='M8 148c10-6 20 6 30 0'/%3E%3C/g%3E%3C/svg%3E");
+  --wall-a: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27640%27%20height%3D%27760%27%20viewBox%3D%270%200%20640%20760%27%3E%3Cpath%20d%3D%27M120%20700%20C%20240%20610%2C%20380%20520%2C%20470%20430%27%20fill%3D%27none%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%271.6%27%20stroke-dasharray%3D%274%2011%27%20stroke-linecap%3D%27round%27%20opacity%3D%270.42%27%2F%3E%3Cg%20transform%3D%27translate%28486%2C414%29%20rotate%2840%29%20scale%280.9%29%27%20opacity%3D%270.38%27%3E%3Cpath%20d%3D%27M0%20-15%20L3.6%20-4%20L17%203.4%20L17%207.4%20L3.6%203.6%20L3.6%209.6%20L7.6%2013.2%20L7.6%2015.4%20L0%2013.4%20L-7.6%2015.4%20L-7.6%2013.2%20L-3.6%209.6%20L-3.6%203.6%20L-17%207.4%20L-17%203.4%20L-3.6%20-4%20Z%27%20fill%3D%27%23bcd9f4%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%271%27%20stroke-linejoin%3D%27round%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%23ffffff%27%20opacity%3D%270.35%27%20transform%3D%27translate%28120%2C150%29%20scale%281.0%29%27%3E%3Cellipse%20cx%3D%270%27%20cy%3D%270%27%20rx%3D%2730%27%20ry%3D%2713%27%2F%3E%3Cellipse%20cx%3D%27-16%27%20cy%3D%27-8%27%20rx%3D%2717%27%20ry%3D%2712%27%2F%3E%3Cellipse%20cx%3D%2714%27%20cy%3D%27-9%27%20rx%3D%2715%27%20ry%3D%2711%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%23ffffff%27%20opacity%3D%270.35%27%20transform%3D%27translate%28470%2C640%29%20scale%280.85%29%27%3E%3Cellipse%20cx%3D%270%27%20cy%3D%270%27%20rx%3D%2730%27%20ry%3D%2713%27%2F%3E%3Cellipse%20cx%3D%27-16%27%20cy%3D%27-8%27%20rx%3D%2717%27%20ry%3D%2712%27%2F%3E%3Cellipse%20cx%3D%2714%27%20cy%3D%27-9%27%20rx%3D%2715%27%20ry%3D%2711%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --wall-b: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27440%27%20height%3D%27520%27%20viewBox%3D%270%200%20440%20520%27%3E%3Cg%20fill%3D%27%23ffffff%27%20opacity%3D%270.22%27%20transform%3D%27translate%28110%2C120%29%20scale%280.8%29%27%3E%3Cellipse%20cx%3D%270%27%20cy%3D%270%27%20rx%3D%2730%27%20ry%3D%2713%27%2F%3E%3Cellipse%20cx%3D%27-16%27%20cy%3D%27-8%27%20rx%3D%2717%27%20ry%3D%2712%27%2F%3E%3Cellipse%20cx%3D%2714%27%20cy%3D%27-9%27%20rx%3D%2715%27%20ry%3D%2711%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%23ffffff%27%20opacity%3D%270.2%27%20transform%3D%27translate%28320%2C400%29%20scale%280.75%29%27%3E%3Cellipse%20cx%3D%270%27%20cy%3D%270%27%20rx%3D%2730%27%20ry%3D%2713%27%2F%3E%3Cellipse%20cx%3D%27-16%27%20cy%3D%27-8%27%20rx%3D%2717%27%20ry%3D%2712%27%2F%3E%3Cellipse%20cx%3D%2714%27%20cy%3D%27-9%27%20rx%3D%2715%27%20ry%3D%2711%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --wall-b: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27380%27%20height%3D%27460%27%20viewBox%3D%270%200%20380%20460%27%3E%3Cg%20fill%3D%27%23ffffff%27%20opacity%3D%270.75%27%20transform%3D%27translate%2890%2C80%29%20scale%280.85%29%27%3E%3Cellipse%20cx%3D%270%27%20cy%3D%270%27%20rx%3D%2730%27%20ry%3D%2713%27%2F%3E%3Cellipse%20cx%3D%27-16%27%20cy%3D%27-8%27%20rx%3D%2717%27%20ry%3D%2712%27%2F%3E%3Cellipse%20cx%3D%2714%27%20cy%3D%27-9%27%20rx%3D%2715%27%20ry%3D%2711%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%23ffffff%27%20opacity%3D%270.7%27%20transform%3D%27translate%28300%2C250%29%20scale%280.95%29%27%3E%3Cellipse%20cx%3D%270%27%20cy%3D%270%27%20rx%3D%2730%27%20ry%3D%2713%27%2F%3E%3Cellipse%20cx%3D%27-16%27%20cy%3D%27-8%27%20rx%3D%2717%27%20ry%3D%2712%27%2F%3E%3Cellipse%20cx%3D%2714%27%20cy%3D%27-9%27%20rx%3D%2715%27%20ry%3D%2711%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%23ffffff%27%20opacity%3D%270.65%27%20transform%3D%27translate%28140%2C390%29%20scale%280.8%29%27%3E%3Cellipse%20cx%3D%270%27%20cy%3D%270%27%20rx%3D%2730%27%20ry%3D%2713%27%2F%3E%3Cellipse%20cx%3D%27-16%27%20cy%3D%27-8%27%20rx%3D%2717%27%20ry%3D%2712%27%2F%3E%3Cellipse%20cx%3D%2714%27%20cy%3D%27-9%27%20rx%3D%2715%27%20ry%3D%2711%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 
 * {
@@ -349,9 +351,11 @@ button {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  background-color: var(--wa-wall);
-  background-image: var(--doodle);
-  background-size: 160px 160px;
+  background-color: #dcecfd;
+  background-image: var(--wall-a), var(--wall-b);
+  background-size: 640px 760px, 440px 520px;
+  background-repeat: repeat, repeat;
+  background-position: 0 0, 180px 220px;
   overscroll-behavior: contain;
 }
 
@@ -387,8 +391,8 @@ button {
 .bubble {
   position: relative;
   max-width: 82%;
-  padding: 7px 9px 6px 10px;
-  border-radius: 10px;
+  padding: 8px 11px 7px 12px;
+  border-radius: 14px;
   font-size: 15px;
   line-height: 1.38;
   word-wrap: break-word;
@@ -402,12 +406,12 @@ button {
 .bubble.mine {
   background: var(--wa-out);
   color: var(--wa-ink);
-  border-top-right-radius: 3px;
+  border-top-right-radius: 4px;
 }
 
 .bubble.theirs {
   background: var(--wa-in);
-  border-top-left-radius: 3px;
+  border-top-left-radius: 4px;
 }
 
 .bubble.mine::after,
@@ -415,8 +419,8 @@ button {
   content: "";
   position: absolute;
   top: 0;
-  width: 9px;
-  height: 12px;
+  width: 8px;
+  height: 11px;
 }
 
 .bubble.mine::after {
@@ -1417,7 +1421,7 @@ button {
 }
 
 .messages {
-  background-color: #e9f2fb;
+  background-color: #dcecfd;
   padding: 10px 8px 12px;
   gap: 2px;
 }
@@ -1477,11 +1481,11 @@ button {
 
 .quote-card {
   display: flex;
-  gap: 6px;
+  gap: 7px;
   border: none;
-  border-radius: 7px;
-  background: rgba(11, 40, 70, 0.06);
-  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(20, 60, 105, 0.07);
+  padding: 6px 9px;
   margin-bottom: 3px;
   text-align: start;
   cursor: pointer;
@@ -1493,7 +1497,7 @@ button {
   content: "";
   width: 3px;
   border-radius: 2px;
-  background: #6c5ce0;
+  background: var(--wa-accent);
   flex-shrink: 0;
 }
 
@@ -1506,7 +1510,7 @@ button {
 }
 
 .quote-sender {
-  color: #5b4bc4;
+  color: var(--wa-accent);
   font-weight: 600;
   font-size: 12.5px;
 }
