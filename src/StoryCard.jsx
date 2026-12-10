@@ -10,16 +10,24 @@ export default function StoryCard({ me, other, lang, t, onClose }) {
   const [fields, setFields] = useState([]);
   const [notes, setNotes] = useState([]);
   const [editing, setEditing] = useState(null);
+  const [names, setNames] = useState({});
+  const [editingName, setEditingName] = useState(null);
   const [editingNote, setEditingNote] = useState(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const seeded = useRef(false);
 
   const load = useCallback(async () => {
-    const [f, n] = await Promise.all([
+    const [f, n, nm] = await Promise.all([
       supabase.from("story_fields").select("*").eq("conversation", conv).order("position", { ascending: true }),
       supabase.from("story_notes").select("*").eq("conversation", conv).order("created_at", { ascending: true }),
+      supabase.from("story_names").select("*").eq("conversation", conv),
     ]);
+    const nameMap = {};
+    (nm.data || []).forEach((row) => {
+      nameMap[row.owner] = row.name;
+    });
+    setNames(nameMap);
     let rows = f.data || [];
     if (rows.length === 0 && !seeded.current) {
       seeded.current = true;
@@ -46,6 +54,7 @@ export default function StoryCard({ me, other, lang, t, onClose }) {
       .channel(`story-${conv}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "story_fields" }, load)
       .on("postgres_changes", { event: "*", schema: "public", table: "story_notes" }, load)
+      .on("postgres_changes", { event: "*", schema: "public", table: "story_names" }, load)
       .subscribe();
     return () => supabase.removeChannel(channel);
   }, [conv, load]);
@@ -82,6 +91,16 @@ export default function StoryCard({ me, other, lang, t, onClose }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function saveName() {
+    const value = (editingName?.name || "").trim();
+    if (!value) return;
+    await supabase
+      .from("story_names")
+      .upsert({ owner: editingName.who, conversation: conv, name: value, updated_at: new Date().toISOString() }, { onConflict: "conversation,owner" });
+    setEditingName(null);
+    await load();
   }
 
   async function addNote() {
@@ -124,9 +143,15 @@ export default function StoryCard({ me, other, lang, t, onClose }) {
             </span>
             <span className="story-card-headtext">
               <b>{t("sharedCard")}</b>
-              <i>
-                {me} · {other}
-              </i>
+              <span className="story-names">
+                <button className="story-name" onClick={() => setEditingName({ who: me, name: names[me] || me })}>
+                  {names[me] || me}
+                </button>
+                <span className="story-name-dot">·</span>
+                <button className="story-name" onClick={() => setEditingName({ who: other, name: names[other] || other })}>
+                  {names[other] || other}
+                </button>
+              </span>
             </span>
             <span className="story-pin">📌</span>
           </div>
@@ -192,6 +217,28 @@ export default function StoryCard({ me, other, lang, t, onClose }) {
         </button>
       </div>
 
+      {editingName && (
+        <div className="sheet-layer" onClick={() => setEditingName(null)}>
+          <div className="sheet story-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-title">{t("editName")}</div>
+            <label className="story-input">
+              <span>{t("nameOnCard")}</span>
+              <input
+                value={editingName.name}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setEditingName({ ...editingName, name: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") saveName();
+                }}
+              />
+            </label>
+            <button className="story-save" onClick={saveName}>
+              {t("save")}
+            </button>
+          </div>
+        </div>
+      )}
+
       {editing && (
         <div className="sheet-layer" onClick={() => setEditing(null)}>
           <div className="sheet story-sheet" onClick={(e) => e.stopPropagation()}>
@@ -204,6 +251,7 @@ export default function StoryCard({ me, other, lang, t, onClose }) {
               <span>{t("fieldValue")}</span>
               <input
                 value={editing.value}
+                onFocus={(e) => e.target.select()}
                 placeholder={t("fieldValueHint")}
                 onChange={(e) => setEditing({ ...editing, value: e.target.value })}
               />

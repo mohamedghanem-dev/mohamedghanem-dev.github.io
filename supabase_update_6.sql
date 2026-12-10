@@ -210,3 +210,23 @@ create policy "remove own story notes" on story_notes for delete to authenticate
 
 alter publication supabase_realtime add table story_fields;
 alter publication supabase_realtime add table story_notes;
+
+-- ---------- names shown on the shared card ----------
+create table if not exists story_names (
+  conversation text not null,
+  owner text not null check (owner in ('lion', 'cat')),
+  name text not null,
+  updated_at timestamptz not null default now(),
+  primary key (conversation, owner)
+);
+
+alter table story_names enable row level security;
+
+drop policy if exists "read story names" on story_names;
+create policy "read story names" on story_names for select to authenticated using (true);
+drop policy if exists "add story names" on story_names;
+create policy "add story names" on story_names for insert to authenticated with check (true);
+drop policy if exists "edit story names" on story_names;
+create policy "edit story names" on story_names for update to authenticated using (true) with check (true);
+
+alter publication supabase_realtime add table story_names;

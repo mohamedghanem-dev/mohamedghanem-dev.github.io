@@ -1481,11 +1481,11 @@ button {
 
 .quote-card {
   display: flex;
-  gap: 7px;
+  gap: 8px;
   border: none;
-  border-radius: 8px;
-  background: rgba(20, 60, 105, 0.07);
-  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(20, 60, 105, 0.06);
+  padding: 7px 9px;
   margin-bottom: 3px;
   text-align: start;
   cursor: pointer;
@@ -1495,10 +1495,22 @@ button {
 
 .quote-card::before {
   content: "";
-  width: 3px;
+  width: 3.5px;
   border-radius: 2px;
   background: var(--wa-accent);
   flex-shrink: 0;
+}
+
+.bubble.theirs .quote-card {
+  background: #f1f3f6;
+}
+
+.bubble.theirs .quote-card::before {
+  background: #5b7691;
+}
+
+.bubble.theirs .quote-sender {
+  color: #46617c;
 }
 
 .quote-body {
@@ -1511,13 +1523,13 @@ button {
 
 .quote-sender {
   color: var(--wa-accent);
-  font-weight: 600;
+  font-weight: 700;
   font-size: 12.5px;
 }
 
 .quote-text {
-  color: #667781;
-  font-size: 13px;
+  color: #64798f;
+  font-size: 13.5px;
   max-width: 220px;
 }
 
@@ -1531,9 +1543,18 @@ button {
 }
 
 .reaction-emoji {
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1;
-  filter: drop-shadow(0 1px 1px rgba(9, 34, 62, 0.35));
+  background: #ffffff;
+  border-radius: 11px;
+  padding: 1.5px 6px;
+  box-shadow: 0 1px 4px rgba(9, 34, 62, 0.22);
+  border: 1px solid rgba(9, 34, 62, 0.06);
+}
+
+.bubble-row.theirs .bubble-reactions {
+  inset-inline-end: auto;
+  inset-inline-start: 6px;
 }
 
 .composer-wrap {
@@ -2700,4 +2721,32 @@ button.header-identity {
 
 .story-note-top {
   align-items: center;
+}
+
+.story-names {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 1px;
+}
+
+.story-name {
+  border: none;
+  background: rgba(26, 115, 232, 0.08);
+  color: #2f6fb5;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 3px 9px;
+  cursor: pointer;
+  text-transform: capitalize;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-name-dot {
+  color: #a9bccf;
+  font-size: 12px;
 }
