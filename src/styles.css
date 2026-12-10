@@ -14,7 +14,7 @@
   --wa-bar: #f1f5fa;
   --wa-line: #dbe6f2;
   --wa-danger: #d64545;
-  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", "EmojiOne Color", "Android Emoji", sans-serif;
   --doodle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23a9c6e2' stroke-width='1.1' opacity='0.5'%3E%3Ccircle cx='28' cy='26' r='9'/%3E%3Cpath d='M60 14c8 4 12 10 10 18'/%3E%3Cpath d='M96 30h18v12H96z'/%3E%3Cpath d='M130 18l7 10-7 10'/%3E%3Ccircle cx='22' cy='84' r='6'/%3E%3Cpath d='M52 70c10 0 16 6 16 14s-6 12-14 12'/%3E%3Cpath d='M104 74l10 10-10 10'/%3E%3Cpath d='M132 96h16'/%3E%3Cpath d='M34 128c6-8 18-8 24 0'/%3E%3Ccircle cx='86' cy='126' r='8'/%3E%3Cpath d='M112 118h20v14h-20z'/%3E%3Cpath d='M8 148c10-6 20 6 30 0'/%3E%3C/g%3E%3C/svg%3E");
 }
 
