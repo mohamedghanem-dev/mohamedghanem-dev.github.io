@@ -106,13 +106,13 @@ function LimitedPhoto({ message, mine, consumed, onOpen, t }) {
   );
 }
 
-export default function MessageBubble({ message, mine, offset, consumed, lang, t, onOpenImage, onOpenLimited, onQuoteClick, gesture }) {
+export default function MessageBubble({ selected, message, mine, offset, consumed, lang, t, onOpenImage, onOpenLimited, onQuoteClick, gesture }) {
   const m = message;
   const reactionList = Object.entries(m.reactions || {});
 
   return (
     <div
-      className={`bubble-row ${mine ? "mine" : "theirs"} ${offset ? "swiping" : ""}`}
+      className={`bubble-row ${mine ? "mine" : "theirs"} ${offset ? "swiping" : ""} ${selected ? "selected" : ""}`}
       id={`msg-${m.id}`}
       onPointerDown={gesture.onPointerDown}
       onPointerMove={gesture.onPointerMove}
@@ -171,6 +171,9 @@ export default function MessageBubble({ message, mine, offset, consumed, lang, t
               />
             ) : (
               <span className="bubble-text">{m.content}</span>
+            )}
+            {(m.image_url || m.sticker_url) && m.content && (
+              <span className="bubble-text bubble-caption">{m.content}</span>
             )}
             {m.meet_at && <MeetCountdown target={m.meet_at} t={t} />}
           </>

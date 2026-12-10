@@ -4,9 +4,11 @@ import { subscribePush } from "./push.js";
 import { playSend, playReceive } from "./sounds.js";
 import { compressToWebp } from "./image.js";
 import Composer from "./Composer.jsx";
-import MessageBubble, { dayLabel } from "./MessageBubble.jsx";
-import { ActionSheet, Lightbox, PhotoPreview, ProfileSheet } from "./ui.jsx";
+import MessageBubble, { dayLabel, formatTime } from "./MessageBubble.jsx";
+import { Lightbox, ProfileSheet, REACTIONS } from "./ui.jsx";
 import StickerPicker from "./StickerPicker.jsx";
+import PhotoEditor from "./PhotoEditor.jsx";
+import ContactProfile from "./ContactProfile.jsx";
 import { IconBackArrow, IconVideo } from "./icons.jsx";
 import { detectLang, makeT, setLang } from "./i18n.js";
 
@@ -60,9 +62,23 @@ export default function Chat({ me, other, onLogout }) {
   const [consumed, setConsumed] = useState(() => new Set());
   const [toast, setToast] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [starred, setStarred] = useState(() => loadSet(me, "starred"));
+  const [pinned, setPinned] = useState(() => loadSet(me, "pinned"));
+  const [contactOpen, setContactOpen] = useState(false);
+  const [note, setNote] = useState(() => {
+    try {
+      return localStorage.getItem(`note:${me}:${other}`) || "";
+    } catch {
+      return "";
+    }
+  });
+  const [starredOpen, setStarredOpen] = useState(false);
+  const [forwardFor, setForwardFor] = useState(null);
+  const [infoFor, setInfoFor] = useState(null);
+  const [deleteChoiceFor, setDeleteChoiceFor] = useState(null);
   const [replyTo, setReplyTo] = useState(null);
-  const [actionFor, setActionFor] = useState(null);
-  const [photo, setPhoto] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [editing, setEditing] = useState(null);
   const [sendingPhoto, setSendingPhoto] = useState(false);
   const [lightbox, setLightbox] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -219,7 +235,7 @@ export default function Chat({ me, other, onLogout }) {
       return;
     }
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, photo]);
+  }, [messages, editing]);
 
   function notifyIfHidden(message) {
     if (document.visibilityState === "visible") return;
@@ -293,7 +309,7 @@ export default function Chat({ me, other, onLogout }) {
   }
 
   async function saveSticker(message) {
-    setActionFor(null);
+    setSelected(null);
     const { error } = await supabase.from("stickers").insert({ owner: me, url: message.sticker_url });
     showToast(error ? t("cantSticker") : t("stickerSaved"));
   }
@@ -311,37 +327,35 @@ export default function Chat({ me, other, onLogout }) {
   }
 
   // ---- photos ----
-  async function handleImagePick(file) {
-    try {
-      const { file: webp, bytes } = await compressToWebp(file);
-      setPhoto({ file: webp, bytes, url: URL.createObjectURL(webp), limit: null });
-    } catch (err) {
-      console.error(err);
+  function handleImagePick(file) {
+    if (!file.type.startsWith("image/")) {
       showToast(t("cantReadImage"));
+      return;
     }
+    setEditing({ src: URL.createObjectURL(file), name: file.name });
   }
 
-  async function sendPhoto() {
-    if (!photo) return;
+  async function sendEdited({ file, caption, limit }) {
     setSendingPhoto(true);
     try {
+      const { file: webp } = await compressToWebp(file);
       const path = `${me}/${Date.now()}.webp`;
       const { error: uploadError } = await supabase.storage
         .from("chat-images")
-        .upload(path, photo.file, { contentType: "image/webp", cacheControl: "31536000" });
+        .upload(path, webp, { contentType: "image/webp", cacheControl: "31536000" });
       if (uploadError) throw uploadError;
       const { data: pub } = supabase.storage.from("chat-images").getPublicUrl(path);
       const payload = {
         sender: me,
-        content: "",
+        content: caption || "",
         image_url: pub.publicUrl,
-        view_limit: photo.limit,
+        view_limit: limit ?? null,
         ...replyPayload(replyTo),
       };
       const { error } = await supabase.from("messages").insert(payload);
       if (error) throw error;
-      URL.revokeObjectURL(photo.url);
-      setPhoto(null);
+      if (editing?.src) URL.revokeObjectURL(editing.src);
+      setEditing(null);
       setReplyTo(null);
       playSend();
     } catch (err) {
@@ -390,7 +404,7 @@ export default function Chat({ me, other, onLogout }) {
         gestureRef.current.mode = "action";
         suppressTapRef.current = true;
         if (navigator.vibrate) navigator.vibrate(12);
-        setActionFor(message);
+        setSelected(message);
       }
     }, LONG_PRESS_MS);
   }
@@ -441,7 +455,7 @@ export default function Chat({ me, other, onLogout }) {
       sender: message.sender,
       content: message.sticker_url ? "Sticker" : message.image_url ? "Photo" : message.content,
     });
-    setActionFor(null);
+    setSelected(null);
     setTimeout(() => inputRef.current?.focus(), 30);
   }
 
@@ -462,7 +476,7 @@ export default function Chat({ me, other, onLogout }) {
     const next = { ...(message.reactions || {}) };
     if (next[me] === emoji) delete next[me];
     else next[me] = emoji;
-    setActionFor(null);
+    setSelected(null);
     setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, reactions: next } : m)));
     const { error } = await supabase.from("messages").update({ reactions: next }).eq("id", message.id);
     if (error) {
@@ -473,19 +487,19 @@ export default function Chat({ me, other, onLogout }) {
 
   function copyMessage(message) {
     navigator.clipboard?.writeText(message.content || "").then(() => showToast("Copied"));
-    setActionFor(null);
+    setSelected(null);
   }
 
   function deleteForMe(message) {
     const next = new Set(hidden).add(message.id);
     setHidden(next);
     saveHidden(me, next);
-    setActionFor(null);
+    setSelected(null);
     showToast(t("deletedForYou"));
   }
 
   async function deleteForEveryone(message) {
-    setActionFor(null);
+    setSelected(null);
     const patch = {
       deleted_for_everyone: true,
       deleted_at: new Date().toISOString(),
@@ -546,16 +560,83 @@ export default function Chat({ me, other, onLogout }) {
     }
   }
 
+  function togglePin(message) {
+    const next = new Set(pinned);
+    const had = next.has(message.id);
+    if (had) next.delete(message.id);
+    else next.add(message.id);
+    setPinned(next);
+    saveSet(me, "pinned", next);
+    showToast(had ? t("unpin") : t("pinned"));
+    setSelected(null);
+    setInfoFor(null);
+  }
+
+  function saveNote(value) {
+    setNote(value);
+    try {
+      localStorage.setItem(`note:${me}:${other}`, value);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function toggleStar(message) {
+    const next = new Set(starred);
+    const had = next.has(message.id);
+    if (had) next.delete(message.id);
+    else next.add(message.id);
+    setStarred(next);
+    saveSet(me, "starred", next);
+    showToast(had ? t("unstarred") : t("starred"));
+    setSelected(null);
+  }
+
+  async function forwardTo(message) {
+    try {
+      const payload = {
+        sender: me,
+        content: message.content || "",
+        image_url: message.image_url || null,
+        sticker_url: message.sticker_url || null,
+      };
+      const { error } = await supabase.from("messages").insert(payload);
+      if (error) throw error;
+      playSend();
+      showToast(t("forwarded"));
+    } catch (err) {
+      console.error(err);
+      showToast(t("cantSend"));
+    } finally {
+      setForwardFor(null);
+      setSelected(null);
+    }
+  }
+
   const visible = messages.filter((m) => !hidden.has(m.id));
+  const starredMessages = messages.filter((m) => starred.has(m.id));
   const avatar = profiles[other];
 
   return (
     <div className="screen chat-screen">
+      {selected ? (
+        <SelectionBar
+          message={selected}
+          starred={starred.has(selected.id)}
+          t={t}
+          onBack={() => setSelected(null)}
+          onCopy={() => copyMessage(selected)}
+          onDelete={() => setDeleteChoiceFor(selected)}
+          onStar={() => toggleStar(selected)}
+          onForward={() => setForwardFor(selected)}
+          onInfo={() => setInfoFor(selected)}
+        />
+      ) : (
       <header className="chat-header">
         <button className="icon-btn back-btn" onClick={() => { setMenuOpen(false); setMeetPickerOpen(false); }} aria-label="Back">
           <IconBackArrow />
         </button>
-        <div className="header-identity">
+        <button className="header-identity" onClick={() => setContactOpen(true)} aria-label={t("contactInfo")}>
           <div className="avatar">
             {avatar ? <img src={avatar} alt="" /> : other.charAt(0).toUpperCase()}
           </div>
@@ -575,7 +656,7 @@ export default function Chat({ me, other, onLogout }) {
               )}
             </div>
           </div>
-        </div>
+        </button>
         <div className="header-actions">
           <div className="menu-wrap">
             <button className="icon-btn" onClick={() => setMeetPickerOpen((v) => !v)} aria-label={t("meet")}>
@@ -627,6 +708,15 @@ export default function Chat({ me, other, onLogout }) {
                   >
                     {t("profile")}
                   </button>
+                  <button
+                    className="dropdown-item plain"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setStarredOpen(true);
+                    }}
+                  >
+                    {t("starredMessages")}
+                  </button>
                   <button className="dropdown-item plain" onClick={deleteAllMessages}>
                     {t("clearChat")}
                   </button>
@@ -639,6 +729,24 @@ export default function Chat({ me, other, onLogout }) {
           </div>
         </div>
       </header>
+      )}
+
+      {selected && !selected.deleted_for_everyone && (
+        <div className="sel-reactions">
+          {REACTIONS.map((emoji) => (
+            <button
+              key={emoji}
+              className="sel-react"
+              onClick={() => {
+                reactTo(selected, emoji);
+                setSelected(null);
+              }}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="messages">
         {visible.map((m, i) => {
@@ -650,6 +758,7 @@ export default function Chat({ me, other, onLogout }) {
               <MessageBubble
                 message={m}
                 mine={m.sender === me}
+                selected={selected?.id === m.id}
                 offset={swipe.id === m.id ? swipe.x : 0}
                 consumed={consumed.has(m.id)}
                 lang={lang}
@@ -685,19 +794,139 @@ export default function Chat({ me, other, onLogout }) {
         t={t}
       />
 
-      {actionFor && (
-        <ActionSheet
-          message={actionFor}
-          mine={actionFor.sender === me}
-          onReply={() => startReply(actionFor)}
-          onCopy={() => copyMessage(actionFor)}
-          onDeleteMe={() => deleteForMe(actionFor)}
-          onDeleteEveryone={() => deleteForEveryone(actionFor)}
-          onReact={(emoji) => reactTo(actionFor, emoji)}
-          onSaveSticker={() => saveSticker(actionFor)}
+
+      {contactOpen && (
+        <ContactProfile
+          other={other}
+          avatar={profiles[other]}
+          messages={messages}
+          starred={starred}
+          pinned={pinned}
+          note={note}
+          lang={lang}
           t={t}
-          onClose={() => setActionFor(null)}
+          onChangeMyPhoto={() => setProfileOpen(true)}
+          onOpenImage={(url) => setLightbox({ url, limited: false })}
+          onOpenMessage={scrollToMessage}
+          onSaveNote={saveNote}
+          onClose={() => setContactOpen(false)}
         />
+      )}
+
+      {deleteChoiceFor && (
+        <div className="sheet-layer" onClick={() => setDeleteChoiceFor(null)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <button
+              className="sheet-item"
+              onClick={() => {
+                const m = deleteChoiceFor;
+                setDeleteChoiceFor(null);
+                setSelected(null);
+                deleteForMe(m);
+              }}
+            >
+              <span className="sheet-icon">🗑</span> {t("deleteMe")}
+            </button>
+            <button
+              className="sheet-item danger"
+              onClick={() => {
+                const m = deleteChoiceFor;
+                setDeleteChoiceFor(null);
+                setSelected(null);
+                deleteForEveryone(m);
+              }}
+            >
+              <span className="sheet-icon">🗑</span> {t("deleteEveryone")}
+            </button>
+            <button className="sheet-item muted" onClick={() => setDeleteChoiceFor(null)}>
+              {t("cancel")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {forwardFor && (
+        <div className="sheet-layer" onClick={() => setForwardFor(null)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-title">{t("forwardTo")}</div>
+            <button className="sheet-item" onClick={() => forwardTo(forwardFor)}>
+              <span className="sheet-icon">💬</span> {other}
+            </button>
+            <button className="sheet-item muted" onClick={() => setForwardFor(null)}>
+              {t("cancel")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {infoFor && (
+        <div className="sheet-layer" onClick={() => setInfoFor(null)}>
+          <div className="sheet info-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-title">{t("messageInfo")}</div>
+            <div className="info-row">
+              <span>{t("sender")}</span>
+              <b>{infoFor.sender}</b>
+            </div>
+            <div className="info-row">
+              <span>{t("sent")}</span>
+              <b>{new Date(infoFor.created_at).toLocaleString("en-GB")}</b>
+            </div>
+            {!!infoFor.view_limit && (
+              <div className="info-row">
+                <span>{t("views")}</span>
+                <b>
+                  {(infoFor.views || []).length}/{infoFor.view_limit}
+                </b>
+              </div>
+            )}
+            <button
+              className="sheet-item"
+              onClick={() => togglePin(infoFor)}
+            >
+              <span className="sheet-icon">📌</span> {pinned.has(infoFor.id) ? t("unpin") : t("pin")}
+            </button>
+            {infoFor.sticker_url && (
+              <button
+                className="sheet-item"
+                onClick={() => {
+                  const m = infoFor;
+                  setInfoFor(null);
+                  setSelected(null);
+                  saveSticker(m);
+                }}
+              >
+                <span className="sheet-icon">★</span> {t("saveSticker")}
+              </button>
+            )}
+            <button className="sheet-item muted" onClick={() => setInfoFor(null)}>
+              {t("close")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {starredOpen && (
+        <div className="starred-screen">
+          <header className="chat-header">
+            <button className="icon-btn" onClick={() => setStarredOpen(false)} aria-label="Back">
+              <IconBackArrow />
+            </button>
+            <h2 className="starred-title">{t("starredMessages")}</h2>
+          </header>
+          <div className="starred-list">
+            {starredMessages.length === 0 && <div className="starred-empty">{t("noStarred")}</div>}
+            {starredMessages.map((m) => (
+              <div key={m.id} className="starred-item" onClick={() => { setStarredOpen(false); scrollToMessage(m.id); }}>
+                <div className="starred-meta">
+                  {m.sender} · {formatTime(m.created_at, lang)}
+                </div>
+                <div className="starred-text">
+                  {m.content || (m.sticker_url ? t("sticker") : t("photo"))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {stickersOpen && (
@@ -710,16 +939,14 @@ export default function Chat({ me, other, onLogout }) {
         />
       )}
 
-      {photo && (
-        <PhotoPreview
-          photo={photo}
-          sending={sendingPhoto}
-          onChangeLimit={(limit) => setPhoto((p) => ({ ...p, limit }))}
+      {editing && (
+        <PhotoEditor
+          src={editing.src}
           t={t}
-          onSend={sendPhoto}
+          onDone={sendEdited}
           onCancel={() => {
-            URL.revokeObjectURL(photo.url);
-            setPhoto(null);
+            URL.revokeObjectURL(editing.src);
+            setEditing(null);
           }}
         />
       )}
@@ -746,5 +973,64 @@ export default function Chat({ me, other, onLogout }) {
         />
       )}
     </div>
+  );
+}
+
+function loadSet(me, ns) {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(`${ns}:${me}`) || "[]"));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveSet(me, ns, set) {
+  try {
+    localStorage.setItem(`${ns}:${me}`, JSON.stringify([...set]));
+  } catch {
+    /* ignore */
+  }
+}
+
+function SelectionBar({ message, starred, t, onBack, onCopy, onDelete, onStar, onForward, onInfo }) {
+  return (
+    <header className="chat-header sel-bar">
+      <button className="icon-btn" onClick={onBack} aria-label="Back">
+        <IconBackArrow />
+      </button>
+      <span className="sel-count">1</span>
+      <div className="sel-actions">
+        <button className="icon-btn" onClick={onCopy} aria-label={t("copy")} title={t("copy")}>
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+            <rect x="9" y="9" width="11" height="11" rx="2.4" />
+            <path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4H6.5A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9" />
+          </svg>
+        </button>
+        <button className="icon-btn" onClick={onDelete} aria-label={t("delete")} title={t("delete")}>
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <path d="M4 7h16M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7" />
+            <path d="M6.5 7l.9 12.1A1.9 1.9 0 0 0 9.3 21h5.4a1.9 1.9 0 0 0 1.9-1.9L17.5 7" />
+            <path d="M10.5 11v6M13.5 11v6" />
+          </svg>
+        </button>
+        <button className="icon-btn" onClick={onStar} aria-label={starred ? t("unstar") : t("star")} title={starred ? t("unstar") : t("star")}>
+          <svg viewBox="0 0 24 24" width="21" height="21" fill={starred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+            <path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.5 9.8l5.9-.9z" />
+          </svg>
+        </button>
+        <button className="icon-btn" onClick={onForward} aria-label={t("forward")} title={t("forward")}>
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 5.5l6.5 6-6.5 6v-3.6c-6 0-8.6 1.9-9.5 4.1 0-6.4 3.4-9.2 9.5-9.4z" />
+          </svg>
+        </button>
+        <button className="icon-btn" onClick={onInfo} aria-label={t("info")} title={t("info")}>
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <circle cx="12" cy="12" r="8.4" />
+            <path d="M12 11v5.4" />
+            <circle cx="12" cy="7.9" r="1.1" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
+      </div>
+    </header>
   );
 }
