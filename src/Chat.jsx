@@ -54,6 +54,10 @@ export default function Chat({ me, other, onLogout }) {
   }, [lang]);
 
   const [messages, setMessages] = useState([]);
+  const messagesRef = useRef([]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
   const [profiles, setProfiles] = useState({});
   const [text, setText] = useState("");
   const [otherOnline, setOtherOnline] = useState(false);
@@ -482,7 +486,10 @@ export default function Chat({ me, other, onLogout }) {
 
   // ---- message actions ----
   async function reactTo(message, emoji) {
-    const next = { ...(message.reactions || {}) };
+    // read the freshest copy so a reaction that landed from the other phone a
+    // moment ago is kept instead of being overwritten by a stale snapshot
+    const latest = messagesRef.current.find((m) => m.id === message.id) || message;
+    const next = { ...(latest.reactions || {}) };
     if (next[me] === emoji) delete next[me];
     else next[me] = emoji;
     setSelected(null);

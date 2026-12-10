@@ -2979,9 +2979,10 @@ button.header-identity {
 /* reaction badges: white circles half over the bubble's outer corner */
 .bubble-reactions {
   bottom: auto;
-  top: -9px;
-  inset-inline-end: -7px;
+  top: -10px;
+  inset-inline-end: -8px;
   gap: 2px;
+  z-index: 3;
 }
 
 .bubble-row.theirs .bubble-reactions {
