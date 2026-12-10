@@ -9,6 +9,7 @@ import { Lightbox, ProfileSheet, REACTIONS } from "./ui.jsx";
 import StickerPicker from "./StickerPicker.jsx";
 import PhotoEditor from "./PhotoEditor.jsx";
 import ContactProfile from "./ContactProfile.jsx";
+import StoryCard from "./StoryCard.jsx";
 import { IconBackArrow, IconVideo } from "./icons.jsx";
 import { detectLang, makeT, setLang } from "./i18n.js";
 
@@ -63,6 +64,7 @@ export default function Chat({ me, other, onLogout }) {
   const [toast, setToast] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
   const [note, setNote] = useState("");
   const [starredOpen, setStarredOpen] = useState(false);
   const [forwardFor, setForwardFor] = useState(null);
@@ -753,6 +755,15 @@ export default function Chat({ me, other, onLogout }) {
                     className="dropdown-item plain"
                     onClick={() => {
                       setMenuOpen(false);
+                      setStoryOpen(true);
+                    }}
+                  >
+                    {t("storyCard")}
+                  </button>
+                  <button
+                    className="dropdown-item plain"
+                    onClick={() => {
+                      setMenuOpen(false);
                       setStarredOpen(true);
                     }}
                   >
@@ -848,6 +859,10 @@ export default function Chat({ me, other, onLogout }) {
         t={t}
       />
 
+
+      {storyOpen && (
+        <StoryCard me={me} other={other} lang={lang} t={t} onClose={() => setStoryOpen(false)} />
+      )}
 
       {contactOpen && (
         <ContactProfile

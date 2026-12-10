@@ -160,3 +160,53 @@ create policy "update own notes" on contact_notes for update to authenticated
   with check (owner = split_part(auth.jwt() ->> 'email', '@', 1));
 
 alter publication supabase_realtime add table contact_notes;
+
+-- ---------- shared story card per conversation ----------
+create table if not exists story_fields (
+  id bigint generated always as identity primary key,
+  conversation text not null,
+  label text not null,
+  value text not null default '',
+  created_by text not null check (created_by in ('lion', 'cat')),
+  position integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists story_notes (
+  id bigint generated always as identity primary key,
+  conversation text not null,
+  body text not null,
+  author text not null check (author in ('lion', 'cat')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz
+);
+
+create index if not exists story_fields_conv_idx on story_fields (conversation, position);
+create index if not exists story_notes_conv_idx on story_notes (conversation, created_at);
+
+alter table story_fields enable row level security;
+alter table story_notes enable row level security;
+
+drop policy if exists "read story fields" on story_fields;
+create policy "read story fields" on story_fields for select to authenticated using (true);
+drop policy if exists "add story fields" on story_fields;
+create policy "add story fields" on story_fields for insert to authenticated with check (true);
+drop policy if exists "edit story fields" on story_fields;
+create policy "edit story fields" on story_fields for update to authenticated using (true) with check (true);
+drop policy if exists "remove story fields" on story_fields;
+create policy "remove story fields" on story_fields for delete to authenticated using (true);
+
+drop policy if exists "read story notes" on story_notes;
+create policy "read story notes" on story_notes for select to authenticated using (true);
+drop policy if exists "add story notes" on story_notes;
+create policy "add story notes" on story_notes for insert to authenticated with check (true);
+drop policy if exists "edit own story notes" on story_notes;
+create policy "edit own story notes" on story_notes for update to authenticated
+  using (author = split_part(auth.jwt() ->> 'email', '@', 1))
+  with check (author = split_part(auth.jwt() ->> 'email', '@', 1));
+drop policy if exists "remove own story notes" on story_notes;
+create policy "remove own story notes" on story_notes for delete to authenticated
+  using (author = split_part(auth.jwt() ->> 'email', '@', 1));
+
+alter publication supabase_realtime add table story_fields;
+alter publication supabase_realtime add table story_notes;
