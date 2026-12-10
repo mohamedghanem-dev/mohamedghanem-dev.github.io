@@ -2750,3 +2750,129 @@ button.header-identity {
   color: #a9bccf;
   font-size: 12px;
 }
+
+/* ---------- one designed surface: all bubble kinds ---------- */
+.messages {
+  gap: 5px;
+  padding: 16px 12px 14px;
+}
+
+.bubble {
+  max-width: 80%;
+  padding: 9px 12px 7px;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(9, 34, 62, 0.12);
+  font-size: 15px;
+  line-height: 1.4;
+  gap: 3px;
+}
+
+.bubble.mine {
+  background: #d7eafd;
+  border-top-right-radius: 5px;
+}
+
+.bubble.theirs {
+  background: #ffffff;
+  border-top-left-radius: 5px;
+}
+
+.bubble.mine::after {
+  background: #d7eafd;
+  width: 8px;
+  height: 11px;
+}
+
+.bubble.theirs::after {
+  background: #ffffff;
+  width: 8px;
+  height: 11px;
+}
+
+.bubble-time {
+  font-size: 11px;
+  color: #6b8aa8;
+  letter-spacing: 0.1px;
+}
+
+.bubble-meta {
+  margin-top: 1px;
+  padding-inline-start: 4px;
+}
+
+/* photo bubbles: the picture fills the bubble, time sits under it inside */
+.bubble.photo {
+  padding: 5px 5px 6px;
+}
+
+.bubble.photo .bubble-image {
+  border-radius: 12px;
+  max-width: 268px;
+  margin-bottom: 0;
+}
+
+.bubble.photo .bubble-meta {
+  padding: 3px 7px 1px;
+}
+
+.bubble.photo .bubble-caption {
+  padding: 6px 7px 0;
+}
+
+/* view-once card sits inside the same shell */
+.bubble .limited-card {
+  width: 100%;
+  min-width: 210px;
+  border-radius: 12px;
+  border: 1px solid rgba(26, 115, 232, 0.22);
+  background: #f4f9ff;
+  padding: 10px 11px;
+}
+
+/* stickers keep no shell, but their time chip is polished */
+.bubble.sticker {
+  padding: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.bubble.sticker .bubble-meta {
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 10px;
+  padding: 1px 7px;
+  margin-top: 3px;
+  box-shadow: 0 1px 3px rgba(9, 34, 62, 0.16);
+}
+
+/* day separators read as part of the same surface */
+.day-chip {
+  background: rgba(255, 255, 255, 0.85);
+  color: #5d7d9c;
+  border-radius: 11px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  padding: 5px 13px;
+  margin: 14px 0 10px;
+  box-shadow: 0 1px 3px rgba(9, 34, 62, 0.1);
+}
+
+/* view-once bubbles: the card is the bubble body, no double frame */
+.bubble.viewonce {
+  padding: 6px 6px 5px;
+}
+
+.bubble.viewonce .limited-card {
+  border: none;
+  background: #f1f8ff;
+  border-radius: 12px;
+  padding: 11px 12px;
+}
+
+.bubble.viewonce .bubble-meta {
+  padding: 4px 8px 2px;
+}
+
+.bubble.viewonce .bubble-image {
+  border-radius: 12px;
+}

@@ -126,7 +126,7 @@ export default function MessageBubble({ selected, message, mine, offset, consume
         </span>
       )}
       <div
-        className={`bubble ${mine ? "mine" : "theirs"} ${m.sticker_url ? "sticker" : ""}`}
+        className={`bubble ${mine ? "mine" : "theirs"} ${m.sticker_url ? "sticker" : ""} ${m.image_url ? "photo" : ""} ${m.view_limit ? "viewonce" : ""}`}
         style={{ transform: `translateX(${offset}px)` }}
       >
         {m.deleted_for_everyone ? (
