@@ -1,22 +1,22 @@
 # إشعارات حقيقية (تفتح حتى لو التطبيق مقفول تماماً)
 
-## 1) ضيف الـ secret الأول في GitHub (عشان الفرونت إند)
+## 1) مفتاح VAPID العام
 
-Settings → Secrets and variables → Actions → New repository secret:
-- `VITE_VAPID_PUBLIC_KEY` = `BPW3GJ7PSGqGeNVDUtnxzuSZK98JVKNRqz7qoXXVvkh1PmlxkrpRy2TRRErof1GNHnf6cjzRfM7In0Dmk6PeMMQ`
+المفتاح العام بقى جوه الكود في `src/push.js`، ومش محتاج أي secret في GitHub. المفتاح ده عام بطبيعته لأنه بينزل مع الصفحة.
 
 ## 2) انشر الـ Edge Function من Supabase Dashboard (من غير CLI)
 
 1. Supabase → **Edge Functions** → **Deploy a new function**
 2. اسمها بالظبط `send-push`
 3. امسح أي كود موجود، والصق مكانه محتوى `supabase/functions/send-push/index.ts`
-4. Deploy، وبعدين من Settings بتاعت الفانكشن أطفي "Verify JWT with legacy secret"
+4. Deploy. الفانكشن مش محتاجة "Verify JWT": هي بتتحقق من هيدر `x-webhook-secret` بدل التوكن.
 
 ## 3) ضيف أسرار الـ Edge Function
 
 Edge Functions → Secrets:
-- `VAPID_PUBLIC_KEY` = `BPW3GJ7PSGqGeNVDUtnxzuSZK98JVKNRqz7qoXXVvkh1PmlxkrpRy2TRRErof1GNHnf6cjzRfM7In0Dmk6PeMMQ`
-- `VAPID_PRIVATE_KEY` = `jIJShw2gMcoss0podtDqWx4Lzs2_mz9TejtsoD9SYb4`
+- `VAPID_PUBLIC_KEY` = نفس المفتاح اللي في `src/push.js`
+- `VAPID_PRIVATE_KEY` = المفتاح الخاص. مكانه هنا بس، ومينفعش يتحفظ في الريبو.
+- `PUSH_WEBHOOK_SECRET` = نص عشوائي طويل. نفس القيمة تتحط في الـ webhook كـ header اسمه `x-webhook-secret`، ومكانها هنا بس.
 
 (`SUPABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` متاحين تلقائي جوه أي edge function، مش لازم تضيفهم.)
 
@@ -28,6 +28,7 @@ Database → Webhooks → Create a new hook:
 - Events: **Insert** بس
 - Type: **Supabase Edge Functions**
 - Edge Function: `send-push`
+- HTTP Headers: `x-webhook-secret` = نفس قيمة `PUSH_WEBHOOK_SECRET`
 
 ## 5) جرب
 
